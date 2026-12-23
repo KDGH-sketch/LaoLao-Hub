@@ -95,11 +95,11 @@ export async function viewPayments(p = {}){
       isSuper() && stale().length ? h("button",{class:"btn sm",title:L(["Delete expired, cancelled, failed and abandoned orders older than 7 days (never paid ones only)","ລຶບຄຳສັ່ງເກົ່າທີ່ບໍ່ໄດ້ຈ່າຍ"]),onclick:()=>removeOrders(stale().map(o => o.id))},
         icon("trash"), L(["Clean up","ລ້າງ"])+" ("+stale().length+")") : null),
     bulk,
-    h("div",{class:"tbl-wrap"}, h("table",{class:"tbl"}, h("thead",null, h("tr",null,
+    h("div",{class:"tbl-wrap"}, h("table",{class:"tbl tbl-cards"}, h("thead",null, h("tr",null,
       [isSuper() ? "" : null, L(["Order","ຄຳສັ່ງ"]), t("learner"), t("plan"), L(["Amount","ຈຳນວນ"]), L(["Method","ວິທີຈ່າຍ"]), t("status"), L(["Created","ສ້າງເມື່ອ"]), L(["Paid","ຈ່າຍເມື່ອ"])].map(x => h("th",null,x)))), obody)));
 
   // ---- payments (what the provider reported) ----
-  const paymentsPane = h("div",{class:"tbl-wrap"}, h("table",{class:"tbl"},
+  const paymentsPane = h("div",{class:"tbl-wrap"}, h("table",{class:"tbl tbl-cards"},
     h("thead",null, h("tr",null, [L(["Time","ເວລາ"]), L(["Order","ຄຳສັ່ງ"]), t("learner"), L(["Provider / transaction","ຜູ້ໃຫ້ບໍລິການ / ທຸລະກຳ"]), L(["Method","ວິທີຈ່າຍ"]), L(["Amount","ຈຳນວນ"]), t("status")].map(x => h("th",null,x)))),
     h("tbody",null, payments.length ? payments.map(pm => h("tr",{class:"clickable",onclick:()=>{ const o = orders.find(x => x.id === pm.orderId); if (o) orderDialog(o); }},
       h("td",{class:"small tabnum"}, fmtDate(pm.paidAt || pm.at, lang(), true)), h("td",null, h("code",{class:"small"}, pm.orderId)), h("td",null, person(pm.uid)),

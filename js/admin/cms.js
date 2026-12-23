@@ -287,7 +287,7 @@ export async function viewContentList({ type, q="", status="", level="" }){
       h("select",{class:"input","aria-label":t("level"),onchange:e=>{ level=e.target.value; page=1; draw(); }}, h("option",{value:""},t("level")+": "+t("all")), [1,2,3,4,5,6].map(n=>h("option",{value:String(n)},"Stage "+n)))
     ),
     h("div",{class:"tbl-wrap"},
-      h("table",{class:"tbl"},
+      h("table",{class:"tbl tbl-cards tbl-content"},
         h("thead",null,
           h("tr",null,
             h("th",{style:"width:36px;text-align:center"}, selectAllBox),

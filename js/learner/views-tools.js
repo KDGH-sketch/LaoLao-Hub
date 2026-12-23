@@ -1,7 +1,7 @@
 // Learner views: generator, practice & quizzes, dictionary, pinyin, characters, pronunciation, review,
 // saved items, notes, progress, offline downloads, account.
 import { h, $$, icon, toast, pyHTML, tr, stripTone, fmtDate, isHan, debounce, rnd, shuffle, errText, dialog, normTheme } from "../shared/ui.js";
-import { t, lang } from "../shared/i18n.js";
+import { t, lang, stageN } from "../shared/i18n.js";
 import { dict, chars, searchDict, meaning } from "../shared/dict.js";
 import { speak, voices, canListen } from "../shared/speech.js";
 import { sentenceEl, openWord, entryEl, ensureTokens } from "../shared/widgets.js";
@@ -79,7 +79,7 @@ VIEWS.gen = () => {
     const ps = [...sel].map(n=>A.P[n]).filter(Boolean); const grp = h("div",{class:"gen-group"}); results.append(grp);
     for (let i=0;i<count;i++){ const p = rnd(ps); const s = genSentence(p); if (!s) continue; const el = sentenceEl(s, { markers:p.markers }); el.querySelector(".sent-main").prepend(h("button",{class:"sent-src",style:"border:0;background:none;padding:0;text-align:left",onclick:()=>go("pattern",{n:p.n})},"#"+p.n+" "+p.hz)); grp.append(el); }
     logEvent("generate", { ref:[...sel].slice(0,5).join(",") }); touchDay(); };
-  const lvChips = h("div",{class:"lvchips"}, [1,2,3,4,5,6].map(L => h("button",{"aria-pressed":"false",onclick:e=>{ lvF.has(L)?lvF.delete(L):lvF.add(L); e.currentTarget.setAttribute("aria-pressed",String(lvF.has(L))); drawList(); }},"Stage "+L)));
+  const lvChips = h("div",{class:"lvchips"}, [1,2,3,4,5,6].map(L => h("button",{"aria-pressed":"false",onclick:e=>{ lvF.has(L)?lvF.delete(L):lvF.add(L); e.currentTarget.setAttribute("aria-pressed",String(lvF.has(L))); drawList(); }},stageN(L))));
   const cnt = h("span",{class:"tabnum",style:"min-width:2ch;font-weight:700"},count);
   const picker = h("aside",{class:"picker"}, h("input",{class:"input",placeholder:t("filter_ph"),oninput:debounce(e=>{ q=e.target.value; drawList(); },120)}), lvChips, listBox,
     h("div",{class:"spread"}, info, h("div",{class:"row"}, h("button",{class:"btn sm",onclick:()=>{ $$("input[type=checkbox]",listBox).forEach(c=>{ if(!c.checked){ c.checked=true; c.dispatchEvent(new Event("change")); } }); }}, t("gen_all")), h("button",{class:"btn sm ghost",onclick:()=>{ sel.clear(); drawList(); selInfo(); }}, t("gen_clear")))));
@@ -120,7 +120,7 @@ VIEWS.quiz = ({ id }) => {
 // ---------- dictionary ----------
 VIEWS.dict = ({ q="" }) => {
   const res = h("div"), EL = expLang();
-  const listEl = keys => { const D = dict(); return h("div",{class:"dres"}, keys.map(k => h("button",{onclick:()=>openWord(k)}, h("span",{class:"lo",style:"font-size:1.35rem;font-weight:700"},k), h("span",{html:pyHTML(D[k].p)}), h("span",{class:"gl"+(EL==="lo"&&D[k].lo?" lo":"")}, meaning(k,EL)), D[k].h ? h("span",{class:"chip lv"},"Stage "+D[k].h) : h("span")))); };
+  const listEl = (keys, noStage) => { const D = dict(); return h("div",{class:"dres"}, keys.map(k => h("button",{onclick:()=>openWord(k)}, h("span",{class:"lo",style:"font-size:1.35rem;font-weight:700"},k), h("span",{html:pyHTML(D[k].p)}), h("span",{class:"gl"+(EL==="lo"&&D[k].lo?" lo":"")}, meaning(k,EL)), D[k].h && !noStage ? h("span",{class:"chip lv"},stageN(D[k].h)) : h("span")))); };   // noStage: the heading already names it
   const show = () => { res.innerHTML="";
     const hits = searchDict(q, 60); if (!hits.length){ res.append(h("div",{class:"empty"},t("search_none"))); return; }
     if (dict()[q.trim()]) res.append(h("div",{class:"card",style:"margin-bottom:16px"}, entryEl(q.trim())));
@@ -131,7 +131,7 @@ VIEWS.dict = ({ q="" }) => {
   const exhausted = () => { const l = A.ac.limit("dictionary.search"), u = A.ac.usage("dictionary.search"); return !!(l && u && u.used >= l.n); };
   let countT;
   const draw = () => { res.innerHTML=""; clearTimeout(countT);
-    if (!q.trim()){ const D = dict(); res.append(h("h3",{style:"margin:6px 0 10px"},"Stage 1 · High Frequency"), listEl(Object.keys(D).filter(k=>D[k].h===1).sort((a,b)=>D[a].fq-D[b].fq).slice(0,60))); return; }
+    if (!q.trim()){ const D = dict(); res.append(h("h3",{style:"margin:6px 0 10px"},stageN(1)+" · "+tr({ en:"High frequency", lo:"ຄຳທີ່ໃຊ້ຫຼາຍ", zh:"高频词" }, lang())), listEl(Object.keys(D).filter(k=>D[k].h===1).sort((a,b)=>D[a].fq-D[b].fq).slice(0,60), true)); return; }
     const k = key();
     if (!A.ac.limit("dictionary.search")) return show();
     if (exhausted()){ A.ac.use("dictionary.search", { ref:k }).then(r => { if (refused(k, r) && key() === k) show(); }); return; }
@@ -144,7 +144,7 @@ VIEWS.dict = ({ q="" }) => {
 // ---------- Lao Alphabet (ອັກສອນລາວ) ----------
 VIEWS.pinyin = () => {
   const root = h("div",{class:"stack-l"});
-  root.append(pageHead(t("nav_pinyin")+" · ອັກສອນລາວ", "27 Consonants, Vowels, and Tones in Lao language with native audio pronunciation."));
+  root.append(pageHead(t("nav_pinyin")+" · ອັກສອນລາວ", tr({ en:"27 consonants, the vowels and the tones of Lao, each with native audio.", lo:"ພະຍັນຊະນະ 27 ຕົວ, ສະຫຼະ ແລະ ວັນນະຍຸດຂອງພາສາລາວ ພ້ອມສຽງອ່ານຈາກຄົນລາວ.", zh:"老挝语的27个辅音、元音和声调，均配有母语发音。" }, lang())));
 
   // 6 Tones of Vientiane Lao
   const tones = [
@@ -156,18 +156,18 @@ VIEWS.pinyin = () => {
     [6, "Low Falling (ສຽງຕົກ)", "Low falling 31", "ໝາກ (màak) · fruit"]
   ];
   root.append(h("section",{class:"sect"},
-    h("h2",null,"Lao Tones · ວັນນະຍຸດ"),
-    h("p",{class:"muted small",style:"margin-bottom:12px"},"Lao has 6 spoken tones determined by the consonant class (Middle, High, Low), vowel length, and tone mark."),
+    h("h2",null, lang()==="lo" ? "ວັນນະຍຸດ" : tr({ en:"Lao tones", zh:"老挝语声调" }, lang())+" · ວັນນະຍຸດ"),
+    h("p",{class:"muted small",style:"margin-bottom:12px"},tr({ en:"Lao has 6 spoken tones. Which one a syllable takes depends on the consonant class (middle, high, low), the vowel length and the tone mark.", lo:"ພາສາລາວມີ 6 ວັນນະຍຸດ. ສຽງຂອງແຕ່ລະພະຍາງຂຶ້ນກັບໝວດພະຍັນຊະນະ (ກາງ, ສູງ, ຕ່ຳ), ຄວາມຍາວຂອງສະຫຼະ ແລະ ໄມ້ວັນນະຍຸດ.", zh:"老挝语有6个声调，由辅音类别（中、高、低）、元音长短和声调符号决定。" }, lang())),
     h("div",{class:"grid3"}, tones.map(([n,name,pitch,ex]) => {
       const word = ex.split(" ")[0];
       return h("button",{class:"tonecard",onclick:()=>speak(word)},
         toneSVG(Math.min(4,n)),
-        h("span",{class:"syl t"+n,style:"font-weight:700"}, name),
+        h("span",{class:"syl t"+n,style:"font-weight:700"}, lang()==="lo" ? (name.match(/\((.*)\)/)||[,name])[1] : name),
         h("span",{class:"ex lo",style:"font-size:1.4rem"}, word),
         h("span",{class:"small muted"}, pitch+" · "+ex.split("·")[1]));
     })),
     h("div",{class:"row",style:"margin-top:10px"},
-      h("button",{class:"btn sm",onclick:()=>speak("ກາ ກ່າ ກ້າ")}, icon("play"), "ກາ ກ່າ ກ້າ (Tone marks: ່ ້)")
+      h("button",{class:"btn sm",onclick:()=>speak("ກາ ກ່າ ກ້າ")}, icon("play"), "ກາ ກ່າ ກ້າ (" + tr({ en:"tone marks", lo:"ໄມ້ວັນນະຍຸດ", zh:"声调符号" }, lang()) + ": ່ ້)")
     )
   ));
 
@@ -277,7 +277,7 @@ VIEWS.notes = () => {
   const root = h("div"), list = h("div",{class:"stack"}, h("p",{class:"muted"},t("loading")));
   const input = h("textarea",{class:"input",placeholder:t("note_ph"),"aria-label":t("note_ph")});
   const load = async () => { const rows = (await A.api.db.list(`notes/${A.user.uid}/items`).catch(()=>[])).sort((a,b)=>(b.at||0)-(a.at||0)); list.innerHTML="";
-    if (!rows.length) list.append(h("p",{class:"muted"},t("notes_empty")));
+    if (!rows.length) list.append(h("div",{class:"empty"},t("notes_empty")));
     rows.forEach(n => list.append(h("div",{class:"notecard"}, h("p",{style:"white-space:pre-wrap"}, n.text), h("div",{class:"spread"}, h("span",{class:"small muted"}, fmtDate(n.at, lang(), true)+(n.ref?" · "+n.ref:"")), h("button",{class:"btn sm ghost",onclick:async()=>{ await A.api.db.del(`notes/${A.user.uid}/items/${n.id}`); load(); }}, icon("trash"), t("delete")))))); };
   load();
   root.append(pageHead(t("notes_title")), h("div",{class:"card stack",style:"margin-bottom:18px"}, input, h("button",{class:"btn primary",style:"align-self:flex-start",onclick:async()=>{ const v = input.value.trim(); if (!v) return; const ref = A.prog.last ? A.prog.last.type+":"+A.prog.last.id : ""; await A.api.db.add(`notes/${A.user.uid}/items`, { text:v, ref, at:new Date() }); input.value=""; load(); }}, t("add_note"))), list);
@@ -295,12 +295,18 @@ VIEWS.progress = () => {
   root.append(h("section",{class:"sect"}, h("h2",null,t("skills")), h("p",{class:"small muted"}, t("mastery_note")), h("div",{class:"card stack",style:"gap:12px"}, SKILLS.map(masteryRow))));
   const byLevel = h("div",{class:"card stack",style:"gap:10px"});
   for (let L=1; L<=6; L++){ const all = Object.values(A.P).filter(p=>p.level===L); if (!all.length) continue; const d = all.filter(p=>A.prog.patterns[p.n]).length;
-    byLevel.append(h("div",{class:"lvbar"}, h("b",null,"Stage "+L), h("div",{class:"bar"},h("i",{style:`width:${100*d/all.length}%`})), h("span",{class:"muted tabnum",style:"text-align:right"}, d+" / "+all.length))); }
+    byLevel.append(h("div",{class:"lvbar"}, h("b",null,stageN(L)), h("div",{class:"bar"},h("i",{style:`width:${100*d/all.length}%`})), h("span",{class:"muted tabnum",style:"text-align:right"}, d+" / "+all.length))); }
   root.append(h("section",{class:"sect"}, h("h2",null,t("by_level")), byLevel), achievementsEl(false));
   const hist = h("div",{class:"feed"}, h("p",{class:"muted"},t("loading")));
   A.api.db.list(`progress/${A.user.uid}/events`, { orderBy:["at","desc"], limit:60 }).then(ev => { hist.innerHTML=""; const rows = ev.filter(e=>["quiz","practice","lesson","speaking"].includes(e.type)).slice(0,20);
     if (!rows.length) hist.append(h("p",{class:"muted"},t("no_rows")));
-    rows.forEach(e => hist.append(h("div",{class:"feed-row"}, h("span",null, e.type+" · "+(e.ref||"")+(e.total?" · "+e.score+"/"+e.total:"")), h("span",{class:"small muted"}, fmtDate(e.at, lang(), true))))); }).catch(()=>{ hist.innerHTML=""; });
+    // a readable line: what it was (lesson, quiz…), its title instead of the internal id, the score, and the date apart
+    const KIND = { quiz:{ en:"Quiz", lo:"ແບບທົດສອບ", zh:"测验" }, practice:{ en:"Practice", lo:"ຝຶກ", zh:"练习" }, lesson:{ en:"Lesson", lo:"ບົດຮຽນ", zh:"课程" }, speaking:{ en:"Speaking", lo:"ເວົ້າ", zh:"口语" } };
+    const title = e => { const x = (e.type==="quiz" ? A.byType.quizzes : A.byType.lessons || {}) || {}, it = x[e.ref]; return it && it.title ? T(it.title) : (e.ref || ""); };
+    rows.forEach(e => hist.append(h("div",{class:"feed-row"},
+      h("span",{class:"feed-main"}, h("span",{class:"chip"}, tr(KIND[e.type], lang())), h("span",{class:"feed-ttl"}, title(e))),
+      e.total ? h("b",{class:"tabnum feed-score"}, e.score+" / "+e.total) : h("span"),
+      h("span",{class:"small muted feed-at"}, fmtDate(e.at, lang(), true))))); }).catch(()=>{ hist.innerHTML=""; });
   root.append(h("section",{class:"sect"}, h("h2",null,t("quiz_history")), h("div",{class:"card"}, hist)));
   return root;
 };
@@ -351,7 +357,7 @@ VIEWS.account = (params = {}) => {
     row(t("pf_nickname"), h("div",{class:"set-field"}, nickIn, h("button",{class:"btn sm",onclick:async()=>{ try { await saveProfile({ nickname: nickIn.value.trim().slice(0, 30) }); toast(t("saved")); A.render(); } catch(e){ toast(errText(e),"err"); } }}, t("save_btn"))), t("pf_nickname_d")),
     row(t("name"), h("div",{class:"set-field"}, nameIn, h("button",{class:"btn sm",onclick:async()=>{ A.profile.name = nameIn.value.trim(); await A.api.db.update(`users/${A.user.uid}`,{ name:A.profile.name }).catch(e=>toast(errText(e),"err")); toast(t("saved")); }}, t("save_btn")))),
     row(t("email"), h("span",{class:"muted"}, A.user.email)),
-    row(t("level_label"), h("span",{class:"chip lv"}, "Stage "+(A.profile.level||1))),
+    row(t("level_label"), h("span",{class:"chip lv"}, stageN(A.profile.level||1))),
     row(t("member_since"), h("span",{class:"muted"}, fmtDate(A.profile.createdAt, lang())))));
   // Current plan (as resolved by the database), today's usage, and the plans with how to upgrade
   const ent = A.ent || {}, stKey = A.isAdmin ? "" : (ent.status === "none" ? "active" : ent.status);

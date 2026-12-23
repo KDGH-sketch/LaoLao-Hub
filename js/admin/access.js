@@ -111,7 +111,7 @@ export async function viewAccessLogs(p = {}){
       h("input",{class:"input grow",placeholder:t("search_learners"),value:q,oninput:e=>{ q = e.target.value; draw(); }}),
       h("select",{class:"input","aria-label":t("am_feature"),onchange:e=>{ ff = e.target.value; draw(); }}, h("option",{value:""}, t("am_feature")+": "+t("all")), FEATURES.map(f => h("option",{value:f.key}, fName(f.key)))),
       h("select",{class:"input","aria-label":t("al_reason"),onchange:e=>{ fr = e.target.value; draw(); }}, h("option",{value:""}, t("al_reason")+": "+t("all")), reasons.map(r => h("option",{value:r}, t("rs_"+r) !== "rs_"+r ? t("rs_"+r) : r)))),
-    h("div",{class:"tbl-wrap"}, h("table",{class:"tbl"}, h("thead",null, h("tr",null, [t("al_time"),t("learner"),t("am_feature"),t("plan"),t("al_reason"),t("am_limit")].map(x => h("th",null,x)))), body)),
+    h("div",{class:"tbl-wrap"}, h("table",{class:"tbl tbl-cards"}, h("thead",null, h("tr",null, [t("al_time"),t("learner"),t("am_feature"),t("plan"),t("al_reason"),t("am_limit")].map(x => h("th",null,x)))), body)),
     canSupport() ? null : h("p",{class:"small muted"}, t("only_super")));
   draw();
   return wrap;

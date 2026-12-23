@@ -28,7 +28,9 @@ export function mergeVocabulary(vocab=[]){
 }
 export function meaning(w, lang){
   const d = DICT && DICT[w]; if (!d) return "";
-  return (lang==="lo" && d.lo) ? d.lo : (lang==="zh" && d.zh) ? d.zh : d.en;
+  // a Lao "meaning" that only repeats the word itself explains nothing: use the English one instead
+  const lo = d.lo && d.lo.trim() !== w ? d.lo : "";
+  return (lang==="lo" && lo) ? lo : (lang==="zh" && d.zh) ? d.zh : d.en;
 }
 export function gloss(w, lang){
   const d = DICT && DICT[w];

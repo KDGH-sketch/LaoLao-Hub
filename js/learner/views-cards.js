@@ -2,7 +2,7 @@
 // gets hints and coaching pop-ups, and sees a summary. Every answer is saved per word (see recordCard in core.js).
 // Logic (decks, hints, the round, coaching) is in js/shared/flashcards.js.
 import { h, icon, pyHTML, confirmDialog, reducedMotion } from "../shared/ui.js";
-import { t } from "../shared/i18n.js";
+import { t, stageN } from "../shared/i18n.js";
 import { dict } from "../shared/dict.js";
 import { speak, audioSource } from "../shared/speech.js";
 import { openWord } from "../shared/widgets.js";
@@ -54,7 +54,7 @@ CARD_VIEWS.cards = ({ words, title, stage } = {}) => {
         h("button", { class: "btn primary sm", onclick: () => { S.source = "tricky"; save(); start(); } }, t("fc_practise_now"))) : null,
       h("section", { class: "card fc-setup" },
         chips("source", SOURCES.filter(s => !(words && s === "stage")).map(s => [s, t("fc_src_" + s), s === "new" ? ov.new : s === "due" ? ov.due : s === "tricky" ? ov.tricky : null]), t("fc_what")),
-        !words && (S.source === "stage" || S.source === "new" || S.source === "smart") ? chips("stage", stages.map(x => [x.n, "Stage " + x.n, x.c]), t("fc_stage")) : null,
+        !words && (S.source === "stage" || S.source === "new" || S.source === "smart") ? chips("stage", stages.map(x => [x.n, stageN(x.n), x.c]), t("fc_stage")) : null,
         chips("type", Object.keys(WORD_TYPES).map(k => [k, t("fc_type_" + k)]), t("fc_type")),
         chips("size", SIZES.map(z => [z, String(z)]), t("fc_size")),
         h("div", { class: "fc-field" }, h("div", { class: "fc-label" }, t("fc_activity")),

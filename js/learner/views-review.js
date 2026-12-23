@@ -2,7 +2,7 @@
 // their answer history and speed: js/shared/review-doctor.js), each trouble word with the exact letters that differ,
 // and review sessions whose questions aim at the cause (hear the tone difference, pick the right spelling, tell related
 // meanings apart). Results go to the spaced-repetition deck and the practice coach. The classic flip cards remain.
-import { h, icon, pyHTML, tr, fmtDate } from "../shared/ui.js";
+import { h, icon, pyHTML, tr, fmtDate, fmtParts } from "../shared/ui.js";
 import { t, lang } from "../shared/i18n.js";
 import { dict, meaning } from "../shared/dict.js";
 import { speak } from "../shared/speech.js";
@@ -98,7 +98,7 @@ function hub(){
               h("button",{class:"btn sm primary",onclick:()=>go("review",{ mode:"session", k:it.k })}, t("rv_practise_word"))))));
     }))));
   // the week ahead
-  const max = Math.max(1, ...fc), days = [t("rv_today"), ...Array.from({ length: 6 }, (_, i) => new Date(Date.now() + (i + 1) * 864e5).toLocaleDateString(lang() === "zh" ? "zh-CN" : lang() === "lo" ? "lo-LA" : "en", { weekday:"short" }))];
+  const max = Math.max(1, ...fc), days = [t("rv_today"), ...Array.from({ length: 6 }, (_, i) => fmtParts(new Date(Date.now() + (i + 1) * 864e5), lang(), { weekday:"short" }))];
   root.append(h("section",{class:"card stack"}, h("h2",null, t("rv_forecast")),
     h("div",{class:"rv-fc"}, fc.map((n, i) => h("div",{class:"rv-fcb"}, h("b",{class:"tabnum"}, String(n)), h("div",{class:"rv-fcbar"}, h("i",{style:`height:${Math.round(100 * n / max)}%`})), h("small",null, days[i])))),
     h("p",{class:"small muted"}, t("rv_forecast_d"))));

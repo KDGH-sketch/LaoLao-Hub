@@ -144,7 +144,7 @@ export function questionEl(q, L, onResult, onNext){
     const p = q.prompt || {};
     const els = [];
     if (ask) els.push(h("div",{class:"qprompt"+(L==="lo"?" lo":"")}, ask));
-    if (p.zh) els.push(h("div",{class:"row"}, h("span",{class:"qzh",lang:"zh-CN"}, p.zh), h("button",{class:"ib","aria-label":t("play"),onclick:()=>speak(p.zh.replace(/_+/g,""))}, icon("play"))));
+    if (p.zh) els.push(h("div",{class:"row"}, h("span",{class:"qzh",lang:"lo"}, p.zh), h("button",{class:"ib","aria-label":t("play"),onclick:()=>speak(p.zh.replace(/_+/g,""))}, icon("play"))));
     if (p.py) els.push(h("div",{class:"qpy",html:pyHTML(p.py)}));
     const ptr = p.tr ? tr(p.tr, L) : (p[L] || p.en);
     if (ptr && !p.zh) els.push(h("div",{style:"font-size:1.3rem;font-weight:600"}, ptr));

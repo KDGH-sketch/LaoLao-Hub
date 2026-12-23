@@ -4,7 +4,7 @@
 // with the words lighting up) → Build sentences from shuffled blocks → Fix: spot the wrong word order → Master: a short
 // mixed challenge. Progress is saved per point (progress.grammar). Logic: js/shared/grammar.js.
 import { h, icon, toast, tr, reducedMotion } from "../shared/ui.js";
-import { t, lang } from "../shared/i18n.js";
+import { t, lang, stageN } from "../shared/i18n.js";
 import { dict } from "../shared/dict.js";
 import { ensureTokens, toggleBtn } from "../shared/widgets.js";
 import { parseFormula, formulaMarkers, tagTokens, meaningful, shuffleWords, STEPS, stepsDone, mastery, grammarStatus, nextPoint, explainOf } from "../shared/grammar.js";
@@ -49,7 +49,7 @@ GRAMMAR_VIEWS.grammar = () => {
       h("div", { class: "gs-demo" }, sentenceBlocks(tagTokens([{ z: "ອາຫານ", p: "āa-hǎan" }, { z: "ລາວ", p: "láao" }, { z: "ແຊບ", p: "sɛ̂ɛp" }, { z: "ຫຼາຍ", p: "lǎai" }], "", { "ອາຫານ": { pos: "n" }, "ລາວ": { pos: "n" }, "ແຊບ": { pos: "adj" }, "ຫຼາຍ": { pos: "adv" } }), { gloss: true }),
         h("small", { class: "muted" }, t("gs_demo")))),
     gs.length ? null : h("div", { class: "empty" }, t("no_rows")),
-    ...stages.map(s => h("section", { class: "gs-stage" }, h("h2", null, "Stage " + s), h("div", { class: "gs-grid" }, gs.filter(g => g.level === s).map(card)))),
+    ...stages.map(s => h("section", { class: "gs-stage" }, h("h2", null, stageN(s)), h("div", { class: "gs-grid" }, gs.filter(g => g.level === s).map(card)))),
     locked.length ? h("section", { class: "gs-stage" }, h("h2", null, icon("lock"), " " + t("locked")), h("div", { class: "gs-grid" }, locked.map(c =>
       h("button", { class: "gs-card locked", onclick: () => upgradeSheet({ tier: c.tier }) }, h("span", { class: "chip" }, icon("lock"), tierName(c.tier)), h("b", { class: "gs-card-t" }, T(c.title)))))) : null);
 };
@@ -193,7 +193,7 @@ GRAMMAR_VIEWS.grammarItem = ({ id, step }) => {
     put(panel, h("div", { class: "gs-enter" }, body));
   }
   put(root,
-    h("div", { class: "crumb" }, h("button", { onclick: () => go("grammar") }, t("nav_grammar")), "›", h("span", null, "Stage " + g.level)),
+    h("div", { class: "crumb" }, h("button", { onclick: () => go("grammar") }, t("nav_grammar")), "›", h("span", null, stageN(g.level))),
     h("div", { class: "spread gs-title" }, h("h1", null, T(g.title)), toggleBtn("g:" + id, { type: "grammar", id, title: g.title }, "btn sm")),
     nav, panel);
   draw();

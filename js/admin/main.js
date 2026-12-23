@@ -2,7 +2,7 @@
 import { setupFrame, measureFrame } from "../shared/scroller.js";
 import { getApi } from "../api/index.js";
 import { OWNER_EMAIL } from "../config.js";
-import { h, $, $$, icon, toast, dialog, confirmDialog, fmtDate, errText, brandMark } from "../shared/ui.js";
+import { h, $, $$, icon, toast, dialog, confirmDialog, fmtDate, errText, brandMark, autoLabelTables } from "../shared/ui.js";
 import { setLang, lang } from "../shared/i18n.js";
 import { CONTENT_TYPES } from "../shared/content.js";
 import { bootstrapOwner, importSeed, ensureDemo, DEMO } from "../shared/setup.js";
@@ -29,6 +29,7 @@ const pref = (() => { try { return localStorage.getItem("xuelu.admin.lang") || "
 setLang(["lo","zh"].includes(pref) ? pref : "en");
 
 async function boot(){
+  autoLabelTables();   // phone card layout for the data tables
   const api = S.api = await getApi();
   if (api.mode==="demo"){ root.replaceChildren(createWaitingScreen("ສະບາຍດີ", t("loading")+"...")); await ensureDemo(api); }
   // arriving from a password-reset email: ask for the new password first

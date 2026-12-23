@@ -3,7 +3,7 @@
 // per event with its story, why it matters today, a "good to know" remark, words to hear, a video, an .ics download and
 // a way into the app. Data: the "events" collection (defaults in welcome-calendar-data.js). Everything editors type is
 // inserted as text.
-import { h, icon, reducedMotion, videoSource } from "../shared/ui.js";
+import { h, icon, reducedMotion, videoSource, fmtParts } from "../shared/ui.js";
 import { t, lang } from "../shared/i18n.js";
 import { speak } from "../shared/speech.js";
 import { sheetDrag } from "../shared/sheet-drag.js";
@@ -13,8 +13,7 @@ const ymd = d => d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.get
 export const parseDay = s => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s || ""); return m ? new Date(+m[1], +m[2] - 1, +m[3]) : null; };
 const sameDay = (a, b) => a && b && a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
 const dayNo = d => Math.round(new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime() / 864e5);
-const loc = () => lang() === "lo" ? "lo-LA" : lang() === "zh" ? "zh-CN" : "en-GB";
-const fmt = (d, o) => { try { return new Intl.DateTimeFormat(loc(), o).format(d); } catch(e){ return d.toDateString(); } };
+const fmt = (d, o) => fmtParts(d, lang(), o);
 const KIND_ICON = { holiday: "star", buddhist: "sun", festival: "spark", culture: "culture", season: "globe", daily: "clock" };
 
 // ---------- dates ----------

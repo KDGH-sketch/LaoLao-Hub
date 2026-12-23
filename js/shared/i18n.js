@@ -18,6 +18,7 @@ export const I18N = {
 "nav_classifiers": "Classifiers",
 "nav_culture": "Lao Culture Lab",
 "nav_videos": "Video Lessons",
+"tab_videos": "Videos",
 "nav_handwriting": "Handwriting Studio",
 "nav_group_overview": "Overview",
 "nav_group_learn": "Learn",
@@ -1716,6 +1717,7 @@ export const I18N = {
 "nav_classifiers": "ລັກສະນະນາມ",
 "nav_culture": "ວັດທະນະທຳລາວ",
 "nav_videos": "ວິດີໂອບົດຮຽນ",
+"tab_videos": "ວິດີໂອ",
 "nav_handwriting": "ຝຶກຂຽນຕົວອັກສອນ",
 "nav_group_overview": "ພາບລວມ",
 "nav_group_learn": "ການຮຽນ",
@@ -3413,6 +3415,7 @@ export const I18N = {
 "nav_classifiers": "老挝语量词",
 "nav_culture": "老挝文化背景",
 "nav_videos": "视频课程",
+"tab_videos": "视频",
 "nav_handwriting": "老挝文书写工坊",
 "nav_group_overview": "概览",
 "nav_group_learn": "学习",
@@ -5101,3 +5104,5 @@ export function setLang(l){ LANG = I18N[l] ? l : "en"; }
 export const lang = () => LANG;
 export function t(k, vars){ let s = (I18N[LANG] && I18N[LANG][k]) ?? I18N.en[k] ?? k; if (vars) for (const v in vars) s = s.split("%"+v).join(vars[v]); return s; }
 export const secName = id => (SECTION_NAMES[id]||{})[LANG] || (SECTION_NAMES[id]||{}).en || id;
+// "Stage 3" in the reader's language (ຂັ້ນ 3 · 阶段 3): the short level label on chips, tabs and crumbs.
+export const stageN = n => ({ en: "Stage ", lo: "ຂັ້ນ ", zh: "阶段 " }[LANG] || "Stage ") + n;

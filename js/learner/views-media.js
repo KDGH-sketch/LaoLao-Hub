@@ -2,7 +2,7 @@
 import { scrollToTop, scrollPos } from "../shared/scroller.js";
 import { h, $$, icon, toast, tr, stripTone, videoSource } from "../shared/ui.js";
 import { transcriptOf, recapOf, mountPlayer, activeIndex, formatTime, parseTime } from "../shared/video.js";
-import { t, lang } from "../shared/i18n.js";
+import { t, lang, stageN } from "../shared/i18n.js";
 import { speak } from "../shared/speech.js";
 import { A, T, expLang, logEvent, touchDay } from "./core.js";
 import { withUse } from "./upgrade.js";
@@ -133,7 +133,7 @@ function videoCard(v){
     h("div",{class:"vthumb"},
       s.thumb ? h("img",{src:s.thumb,alt:"",loading:"lazy"}) : h("div",{class:"vthumb-ph"}, icon("video")),
       h("span",{class:"vplay"}, icon("play")),
-      v.level ? h("span",{class:"vlevel"}, "Stage "+v.level) : null),
+      v.level ? h("span",{class:"vlevel"}, stageN(v.level)) : null),
     h("div",{class:"vbody"},
       h("b",{class:"vtitle"+(lang()==="lo"&&v.title&&v.title.lo?" lo":"")}, tr(v.title, lang())),
       v.desc ? h("p",{class:"vdesc"}, tr(v.desc, lang())) : null,
@@ -298,7 +298,7 @@ function videoView({ id, autoplay }){
         h("span",{class:"eyebrow"}, LL("Up next","ຕໍ່ໄປ")),
         h("button",{class:"vd-next-item",onclick:()=>openVideo(nx)},
           videoSource(nx.embedUrl).thumb ? h("img",{src:videoSource(nx.embedUrl).thumb,alt:"",loading:"lazy"}) : h("span",{class:"vthumb-ph"}, icon("video")),
-          h("span",{class:"vd-next-t"}, h("b",null, tr(nx.title, lang())), nx.level ? h("small",null,"Stage "+nx.level) : null), ring),
+          h("span",{class:"vd-next-t"}, h("b",null, tr(nx.title, lang())), nx.level ? h("small",null,stageN(nx.level)) : null), ring),
         h("div",{class:"row vd-next-btns"},
           h("button",{class:"btn primary sm",onclick:()=>openVideo(nx)}, icon("play"), LL("Play now","ຫຼິ້ນດຽວນີ້")), cancel,
           h("button",{class:"btn sm ghost vd-next-replay",onclick:()=>{ closeUpNext(); if (ctl) ctl.seek(0, true); }}, icon("repeat"), LL("Replay","ເບິ່ງຄືນ"))))

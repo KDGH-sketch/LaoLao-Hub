@@ -241,7 +241,7 @@ export async function viewAdmins() {
   wrap.append(
     h("section", { class: "panel" },
       h("div", { class: "tbl-wrap" },
-        h("table", { class: "tbl" },
+        h("table", { class: "tbl tbl-cards" },
           h("thead", null,
             h("tr", null,
               h("th", null, t("adm_admins")),

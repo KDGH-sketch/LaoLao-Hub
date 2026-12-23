@@ -1,7 +1,7 @@
 // LaoLao learner app
 import { getApi } from "../api/index.js";
 import { h, $, $$, icon, toast, errText, pyHTML, stripTone, debounce, tr, withTransition, leave, confirmDialog, normTheme, dialog } from "../shared/ui.js";
-import { t, lang, setLang } from "../shared/i18n.js";
+import { t, lang, setLang, stageN } from "../shared/i18n.js";
 import { ensureDemo, DEMO } from "../shared/setup.js";
 import { dict, searchDict } from "../shared/dict.js";
 import { onMissingAudio, speak } from "../shared/speech.js";
@@ -173,7 +173,7 @@ const NAV_GROUPS = [
 ];
 // words that also find a menu entry in "Find a page" (the screens inside a combined entry)
 const NAV_KEYWORDS = { culture_lab: "nav_particles nav_kinship nav_classifiers", tone_lab: "nav_tone_lab nav_pronounce", speak: "nav_pronounce", handwriting: "nav_pinyin" };
-const TABS = [["home","nav_home","home"],["paths","nav_learn","path"],["dict","nav_dict","dict"],["videos","nav_videos","video"],["practice","nav_practice","practice"],["more","nav_more","more"]];
+const TABS = [["home","nav_home","home"],["paths","nav_learn","path"],["dict","nav_dict","dict"],["videos","tab_videos","video"],["practice","nav_practice","practice"],["more","nav_more","more"]];
 const PARENT = { practice_report:"practice", pronounce_lab:"tone_lab", video:"videos", lesson:"paths", path:"paths", pattern:"patterns", grammarItem:"grammar", quiz:"practice", gen:"patterns", handwriting:"handwriting", videos:"videos", vocab:"vocab", cards:"vocab", grammar:"grammar", tone_lab:"tone_lab", culture_lab:"culture_lab", particle_lab:"culture_lab", kinship_lab:"culture_lab", classifiers_lab:"culture_lab" };
 // Mobile bottom bar only pins 5 tabs; "More" opens the full grouped menu in a sheet.
 function openMoreMenu(){
@@ -210,15 +210,19 @@ function buildShell(){
   const p = prefs();
   const top = h("header",{class:"topbar"},
     h("button",{class:"mbrand",style:"border:0;background:none;padding:0",onclick:()=>go("home")}, brandMark(), h("span",null,A.settings.appName||"LaoLao")),
-    h("div",{class:"search",role:"search"}, icon("dict"), search, searchPop),
+    h("div",{class:"search",role:"search"}, icon("search"), search, searchPop),
     h("div",{class:"toggles"},
       !A.isAdmin ? null : h("a",{class:"btn sm ghost",href:"admin/",style:"text-decoration:none;display:inline-flex;align-items:center;gap:4px;padding:4px 10px;font-weight:600;color:var(--accent);border:1px solid var(--accent)",title:"Content Management Portal"}, icon("shield"), h("span",{class:"hide-sm"}, lang()==="lo"?"ຈັດການເນື້ອຫາ":"Admin CMS")),
       h("button",{class:"tg","data-k":"showPy","aria-pressed":String(p.showPy),onclick:e=>{ setPref("showPy",!prefs().showPy); e.currentTarget.setAttribute("aria-pressed",String(prefs().showPy)); }}, t("show_pinyin")),
       h("button",{class:"tg","data-k":"showTr","aria-pressed":String(p.showTr),onclick:e=>{ setPref("showTr",!prefs().showTr); e.currentTarget.setAttribute("aria-pressed",String(prefs().showTr)); }}, t("show_trans")),
       h("div",{class:"langsw",role:"group","aria-label":t("ui_lang")}, [["en","EN"],["lo","ລາວ"],["zh","中"]].map(([l,n]) => h("button",{"aria-pressed":String(lang()===l),lang:l==="zh"?"zh-CN":l,onclick:()=>setLanguage(l)}, n)))),
+    // phones: the search bar folds into this button (one row for the header instead of two)
+    h("button",{class:"search-tg",type:"button","aria-label":t("search_ph"),title:t("search_ph"),"aria-expanded":"false",onclick:e=>{
+      const tb = e.currentTarget.closest(".topbar"), open = !tb.classList.contains("search-open");
+      setSearchOpen(open); if (open) search.focus(); }}, icon("search")),
     bellButton(), profileChip());
   const main = h("main",{id:"main",tabindex:"-1"});
-  const tabs = h("nav",{class:"tabbar","aria-label":"Tabs"}, TABS.map(([id,k,ic]) => h("button",{"data-tab":id,onclick:()=>id==="more" ? openMoreMenu() : go(id)}, icon(ic), t(k))));
+  const tabs = h("nav",{class:"tabbar","aria-label":"Tabs"}, TABS.map(([id,k,ic]) => h("button",{"data-tab":id,onclick:()=>id==="more" ? openMoreMenu() : go(id)}, icon(ic), h("span",{class:"tab-l"}, t(k)))));
   const demoBarEl = A.api.mode==="demo" ? h("div",{class:"demo-bar",style:"display:flex;justify-content:space-between;align-items:center;padding:4px 14px;flex-wrap:wrap;gap:8px"},
     h("span",null, t("demo_banner")),
     h("div",{class:"row",style:"gap:8px"},
@@ -318,9 +322,16 @@ function openProfileMenu(anchor){
 function updateNet(){ if (!netEl) return; const on = navigator.onLine; netEl.className = "netdot"+(on?"":" off"); netEl.lastChild.textContent = on ? t("online")+" · "+t("offline_ok") : t("offline")+" · "+t("sync_note").split(".")[0]; }
 
 let searchCloser = null, searchClickInstalled = false;
+// phones: show or fold the search row under the header (wider screens always show the bar)
+function setSearchOpen(open){
+  const tb = document.querySelector(".topbar"); if (!tb) return;
+  tb.classList.toggle("search-open", open);
+  const b = tb.querySelector(".search-tg"); if (b) b.setAttribute("aria-expanded", String(open));
+}
 function setupSearch(inp){
   let sel=-1, items=[];
   const close = () => { searchPop.hidden = true; sel=-1; };
+  const done = () => { close(); setSearchOpen(false); };   // a result was picked, or the learner left the search
   const run = () => {
     const q = inp.value.trim(); if (!q){ close(); return; }
     searchPop.innerHTML=""; items=[];
@@ -328,21 +339,21 @@ function setupSearch(inp){
     const add = (head, list) => { if (!list.length) return; searchPop.append(h("div",{class:"sp-head"},head)); list.forEach(b => { items.push(b); searchPop.append(b); }); };
     const match = s => s && (String(s).toLowerCase().includes(f) || (qp.length>1 && stripTone(s).includes(qp)));
     const plain = s => s && String(s).toLowerCase().includes(f);   // titles: as typed (tone-stripping turns "E2E" into "ee", matching "free", "week"…)
-    add(t("nav_lessons"), Object.values(A.byType.lessons||{}).filter(l => plain(T(l.title)) || plain(l.title&&l.title.zh) || (l.vocab||[]).includes(q)).slice(0,4).map(l => h("button",{class:"sp-item",onclick:()=>{ close(); go("lesson",{id:l.id}); }}, h("span",null,T(l.title)), h("span",{class:"muted small"},"Stage "+l.level))));
-    add(t("nav_patterns"), Object.values(A.P).filter(p => String(p.n)===f || p.hz.includes(q) || match(T({en:p.tr.en.meaning, lo:p.tr.lo&&p.tr.lo.meaning})) || match(p.py)).slice(0,5).map(p => h("button",{class:"sp-item",onclick:()=>{ close(); go("pattern",{n:p.n}); }}, h("span",{class:"hz"},p.hz), h("span",{class:"muted small"},"#"+p.n+" · "+T({en:p.tr.en.meaning, lo:p.tr.lo&&p.tr.lo.meaning})))));
-    add(t("nav_grammar"), Object.values(A.byType.grammar||{}).filter(g => plain(T(g.title)) || (g.structure||"").includes(q)).slice(0,3).map(g => h("button",{class:"sp-item",onclick:()=>{ close(); go("grammarItem",{id:g.id}); }}, h("span",null,T(g.title)))));
-    const D = dict(); add(t("nav_dict"), searchDict(q, 8).map(w => h("button",{class:"sp-item",onclick:()=>{ close(); openWord(w); }}, h("span",{class:"hz"},w), h("span",{class:"py",html:pyHTML(D[w].p)}), h("span",{class:"muted small"+(lang()==="lo"&&D[w].lo?" lo":"")}, ((lang()==="lo"&&D[w].lo)?D[w].lo:D[w].en).slice(0,60)))));
+    add(t("nav_lessons"), Object.values(A.byType.lessons||{}).filter(l => plain(T(l.title)) || plain(l.title&&l.title.zh) || (l.vocab||[]).includes(q)).slice(0,4).map(l => h("button",{class:"sp-item",onclick:()=>{ done(); go("lesson",{id:l.id}); }}, h("span",null,T(l.title)), h("span",{class:"muted small"},stageN(l.level)))));
+    add(t("nav_patterns"), Object.values(A.P).filter(p => String(p.n)===f || p.hz.includes(q) || match(T({en:p.tr.en.meaning, lo:p.tr.lo&&p.tr.lo.meaning})) || match(p.py)).slice(0,5).map(p => h("button",{class:"sp-item",onclick:()=>{ done(); go("pattern",{n:p.n}); }}, h("span",{class:"hz"},p.hz), h("span",{class:"muted small"},"#"+p.n+" · "+T({en:p.tr.en.meaning, lo:p.tr.lo&&p.tr.lo.meaning})))));
+    add(t("nav_grammar"), Object.values(A.byType.grammar||{}).filter(g => plain(T(g.title)) || (g.structure||"").includes(q)).slice(0,3).map(g => h("button",{class:"sp-item",onclick:()=>{ done(); go("grammarItem",{id:g.id}); }}, h("span",null,T(g.title)))));
+    const D = dict(); add(t("nav_dict"), searchDict(q, 8).map(w => h("button",{class:"sp-item",onclick:()=>{ done(); openWord(w); }}, h("span",{class:"hz"},w), h("span",{class:"py",html:pyHTML(D[w].p)}), h("span",{class:"muted small"+(lang()==="lo"&&D[w].lo?" lo":"")}, ((lang()==="lo"&&D[w].lo)?D[w].lo:D[w].en).slice(0,60)))));
     if (!items.length) searchPop.append(h("div",{class:"sp-head",style:"text-transform:none;letter-spacing:0;font-weight:500"}, t("search_none")));
     searchPop.hidden = false;
   };
   inp.addEventListener("input", debounce(run, 140));
   inp.addEventListener("keydown", e => {
     if (e.key==="ArrowDown"||e.key==="ArrowUp"){ e.preventDefault(); if (!items.length) return; sel=(sel+(e.key==="ArrowDown"?1:-1)+items.length)%items.length; items.forEach((b,i)=>b.classList.toggle("active",i===sel)); }
-    else if (e.key==="Enter"){ if (sel>=0) items[sel].click(); else { const q = inp.value.trim(); close(); if (q) go("dict",{q}); } }
-    else if (e.key==="Escape") close();
+    else if (e.key==="Enter"){ if (sel>=0) items[sel].click(); else { const q = inp.value.trim(); done(); if (q) go("dict",{q}); } }
+    else if (e.key==="Escape"){ done(); inp.blur(); }
   });
   searchCloser = close;
-  if (!searchClickInstalled){ searchClickInstalled = true; document.addEventListener("click", e => { if (!e.target.closest(".search") && searchCloser) searchCloser(); }); }   // once: the shell can be rebuilt
+  if (!searchClickInstalled){ searchClickInstalled = true; document.addEventListener("click", e => { if (!e.target.closest(".search") && !e.target.closest(".search-tg") && searchCloser){ searchCloser(); if (!document.querySelector("#search")?.value) setSearchOpen(false); } }); }   // once: the shell can be rebuilt
 }
 
 boot().catch(e => { console.error(e); root.innerHTML=""; root.append(h("div",{class:"banner",style:"margin:40px"}, errText(e))); });

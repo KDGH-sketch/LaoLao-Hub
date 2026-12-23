@@ -456,6 +456,17 @@ const CULTURE_MODULES = [
   }
 ];
 
+// Category tags and tip labels in the reader's language (the stored values stay English keys).
+const CULT_LABEL = {
+  traditions: { en:"Traditions", lo:"ປະເພນີ", zh:"传统" }, etiquette: { en:"Etiquette", lo:"ມາລະຍາດ", zh:"礼仪" },
+  festivals: { en:"Festivals", lo:"ບຸນປະເພນີ", zh:"节日" }, food: { en:"Food", lo:"ອາຫານ", zh:"饮食" },
+  places: { en:"Places", lo:"ສະຖານທີ່", zh:"地点" }, culture: { en:"Culture", lo:"ວັດທະນະທຳ", zh:"文化" },
+  "ETIQUETTE TIP": { en:"Etiquette tip", lo:"ຄຳແນະນຳດ້ານມາລະຍາດ", zh:"礼仪提示" }, "COMMON MISTAKE": { en:"Common mistake", lo:"ຂໍ້ຜິດພາດທີ່ພົບເລື້ອຍ", zh:"常见错误" },
+  "CULTURE NOTE": { en:"Culture note", lo:"ໝາຍເຫດວັດທະນະທຳ", zh:"文化提示" }, "LANGUAGE NOTE": { en:"Language note", lo:"ໝາຍເຫດພາສາ", zh:"语言提示" },
+  "NATIVE NOTE": { en:"Native note", lo:"ຄົນລາວເວົ້າແນວນີ້", zh:"地道说法" }
+};
+const cultLabel = k => { const o = CULT_LABEL[k] || CULT_LABEL[String(k).toLowerCase()]; return o ? tr(o, lang()) : k; };
+
 LAB_VIEWS.culture_lab = () => {
   const root = h("div",{class:"stack-l"});
   root.append(pageHead(
@@ -468,7 +479,7 @@ LAB_VIEWS.culture_lab = () => {
     const fromB = (A.B && A.B.culture && A.B.culture.length) ? A.B.culture : [];
     if (fromB.length) {
       return fromB.map(c => ({
-        tag: (c.category || "culture").toUpperCase(),
+        tag: c.category || "culture",
         title: c.title,
         body: c.desc || c.content,
         cards: (c.keyTips || []).map(t => ({ type: "ETIQUETTE TIP", text: t.tip }))
@@ -480,12 +491,12 @@ LAB_VIEWS.culture_lab = () => {
     const cardEl = h("div",{class:"card stack",style:"gap:12px;padding:22px"},
       h("div",{class:"spread"},
         h("h2",{style:"font-size:1.35rem;color:var(--accent)"}, tr(mod.title, lang())),
-        h("span",{class:"chip lv"}, mod.tag)
+        h("span",{class:"chip lv"}, cultLabel(mod.tag))
       ),
       h("p",{style:"font-size:1.02rem;line-height:1.6"}, tr(mod.body, lang())),
       h("div",{class:"grid2",style:"gap:10px;margin-top:6px"},
         mod.cards.map(c => h("div",{class:"banner "+(c.type.includes("MISTAKE")?"warn":"info"),style:"font-size:.88rem"},
-          h("b",null,c.type + ": "), c.text
+          h("b",null,cultLabel(c.type) + ": "), tr(c.text, lang())
         ))
       )
     );

@@ -2,7 +2,7 @@
 // trends, mistakes) and sessions built from it: Smart session, Daily challenge, Speed round, Mistakes. Library and coach
 // logic live in js/shared/practice-*.js (unit tests: scripts/test_practice.mjs; browser: scripts/e2e_practice.mjs).
 import { h, icon, debounce, fmtDate, shuffle } from "../shared/ui.js";
-import { t, lang } from "../shared/i18n.js";
+import { t, lang, stageN } from "../shared/i18n.js";
 import { dict } from "../shared/dict.js";
 import { runQuiz } from "../shared/quiz.js";
 import { buildCatalog, makeQuestions, TRACKS, MODES, seeded, questionForSkill, speedQuestion, questionForItem, setFeature } from "../shared/practice-library.js";
@@ -104,7 +104,7 @@ function hub(params){
   // the teacher's quizzes
   const quizzes = Object.values(A.byType.quizzes||{}).sort((a,b)=>(a.level-b.level)||((a.order||0)-(b.order||0)));
   if (quizzes.length) root.append(h("section",{class:"sect"}, h("h2",null,t("pz_teacher_quizzes")), h("div",{class:"list-card"}, quizzes.map(q => { const r = A.prog.lessons["quiz:"+q.id];
-    return h("button",{class:"item-row",onclick:()=>go("quiz",{id:q.id})}, h("span",{class:"stepnum"+(r?" done":"")}, r?icon("check"):icon("star")), h("span",null, h("div",{class:"ttl"},T(q.title)), h("div",{class:"sub"}, "Stage "+q.level+" · "+(q.questions||[]).length+" "+t("questions").toLowerCase()+(r?" · "+r.score+"/"+r.total:""))), icon("right")); }))));
+    return h("button",{class:"item-row",onclick:()=>go("quiz",{id:q.id})}, h("span",{class:"stepnum"+(r?" done":"")}, r?icon("check"):icon("star")), h("span",null, h("div",{class:"ttl"},T(q.title)), h("div",{class:"sub"}, stageN(q.level)+" · "+(q.questions||[]).length+" "+t("questions").toLowerCase()+(r?" · "+r.score+"/"+r.total:""))), icon("right")); }))));
   return root;
 }
 const stat = (ic, val, label) => h("div",{class:"pz-stat"}, icon(ic), h("b",{class:"tabnum"}, val), h("span",null, label));
@@ -114,7 +114,7 @@ const glyphSize = g => { const n = [...String(g || "")].length; return n > 6 ? "
 function miniCard(s){
   const rec = coach().sets[s.id];
   return h("button",{class:"pz-mini trk-"+s.track,onclick:()=>go("practice",{ set:s.id })}, h("span",{class:"pz-mini-art lo"+glyphSize(s.glyph),lang:"lo"}, s.glyph),
-    h("span",{class:"pz-mini-txt"}, h("b",null, L3(s.title)), h("small",null, L3(MODES[s.mode]))), rec ? starRow(rec.s) : h("span",{class:"chip"}, t("pz_new")));
+    h("span",{class:"pz-mini-txt"}, h("b",null, L3(MODES[s.mode])), h("small",null, L3(s.title))), rec ? starRow(rec.s) : h("span",{class:"chip"}, t("pz_new")));
 }
 function card(s, recIds){
   const rec = coach().sets[s.id], lock = !allowed(s);
@@ -124,7 +124,7 @@ function card(s, recIds){
     h("span",{class:"pz-body"},
       h("span",{class:"pz-mode"}, L3(MODES[s.mode])),
       h("b",{class:"pz-ttl"}, L3(s.title), navLock("practice",{ set:s.id })),
-      h("span",{class:"pz-meta"}, "Stage " + s.stage + " · " + t("pz_q_n", { n: s.n })),
+      h("span",{class:"pz-meta"}, stageN(s.stage) + " · " + t("pz_q_n", { n: s.n })),
       h("span",{class:"pz-foot"}, rec ? starRow(rec.s) : h("span",{class:"chip pz-newchip"}, t("pz_new")), rec ? h("span",{class:"small muted tabnum"}, t("pz_best", { n: rec.b })) : null)));
 }
 function library(cat, c, params){
@@ -157,7 +157,7 @@ function library(cat, c, params){
           sc)); }
     } else body.append(h("div",{class:"pz-grid"}, list.map(s => card(s, recIds))));
   };
-  const stageSeg = h("div",{class:"seg",role:"group","aria-label":"Stage"}, [0,1,2,3].map(n => h("button",{"aria-pressed":String(st===n),onclick:e=>{ st=n; [...stageSeg.children].forEach(b=>b.setAttribute("aria-pressed", String(b===e.currentTarget))); draw(); }}, n ? "Stage " + n : t("pz_all"))));
+  const stageSeg = h("div",{class:"seg",role:"group","aria-label":"Stage"}, [0,1,2,3].map(n => h("button",{"aria-pressed":String(st===n),onclick:e=>{ st=n; [...stageSeg.children].forEach(b=>b.setAttribute("aria-pressed", String(b===e.currentTarget))); draw(); }}, n ? stageN(n) : t("pz_all"))));
   const statusSel = h("select",{class:"input pz-status","aria-label":t("pz_status"),onchange:e=>{ status = e.target.value; draw(); }},
     ["all","new","progress","mastered"].map(k => h("option",{value:k}, t("pz_st_" + k))));
   draw();

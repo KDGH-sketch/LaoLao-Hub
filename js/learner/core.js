@@ -161,6 +161,9 @@ export async function loadContent(){
   (B.patterns||[]).forEach(p => { p.markers = (p.hz.match(/[\u0E80-\u0EFF\u4E00-\u9FA5\w]+/g)||[]); p.l = p.level; A.P[p.n] = p; });
   A.catalog = B.catalog || [];
   const LEX = {}; (B.lexicon||[]).forEach(x => LEX[x.cat||x.id] = x.data);
+  // the bundle (often from cache) can arrive before dictionary.json: merging into a not-yet-loaded dictionary silently
+  // dropped every admin word, so after a reload the stage word lists were empty and the engine had no dictionary
+  await loadDict();
   mergeVocabulary([...(B.vocabulary||[]), ...(B.dictionary||[])]);
   setAudioLibrary(B.audio||[]);
   A.engine = makeEngine(dict(), chars(), LEX);

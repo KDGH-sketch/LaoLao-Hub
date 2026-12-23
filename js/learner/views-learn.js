@@ -1,6 +1,6 @@
 // Learner views: dashboard, paths, lessons, patterns, grammar, vocabulary, news
-import { h, $$, icon, toast, pyHTML, tr, stripTone, fmtDate, isHan, debounce } from "../shared/ui.js";
-import { t, lang, secName } from "../shared/i18n.js";
+import { h, $$, icon, toast, pyHTML, tr, stripTone, fmtDate, fmtDay, isHan, debounce } from "../shared/ui.js";
+import { t, lang, secName, stageN } from "../shared/i18n.js";
 import { dict, meaning } from "../shared/dict.js";
 import { speak } from "../shared/speech.js";
 import { sentenceEl, openWord, toggleBtn, ensureTokens, markRanges } from "../shared/widgets.js";
@@ -33,7 +33,7 @@ export const STAGE_NAMES = {
   7: { en:"Stage 7 · Native Communication", lo:"ຂັ້ນຕອນ 7 · ການສື່ສານແບບຄົນທ້ອງຖິ່ນ", zh:"阶段 7 · 母语式沟通" },
   8: { en:"Stage 8 · Near-Native Professional", lo:"ຂັ້ນຕອນ 8 · ລະດັບມືອາຊີບ", zh:"阶段 8 · 专业流利" }
 };
-export const stageLabel = n => tr(STAGE_NAMES[n] || { en:"Stage "+n, lo:"ຂັ້ນຕອນ "+n, zh:"阶段 "+n }, lang());
+export const stageLabel = n => tr(STAGE_NAMES[n] || { en:stageN(n), lo:"ຂັ້ນຕອນ "+n, zh:"阶段 "+n }, lang());
 
 // ---------- dashboard ----------
 // The greeting as a hero card: the date, a hello, where to carry on (next lesson, review), the streak, and a Lao word of
@@ -52,7 +52,7 @@ function homeHero(hr, name){
   return h("section",{class:"hero-greet home-hero"},
     h("span",{class:"home-hero-wm",lang:"lo","aria-hidden":"true"}, "ສະບາຍດີ"),
     h("div",{class:"home-hero-main"},
-      h("span",{class:"eyebrow"}, new Date().toLocaleDateString(lang()==="zh"?"zh-CN":lang()==="lo"?"lo-LA":"en-GB",{weekday:"long",day:"numeric",month:"long"})),
+      h("span",{class:"eyebrow"}, fmtDay(new Date(), lang())),
       h("h1",null, greet),
       h("p",{class:"home-hero-sub"}, st > 1 ? t("home_streak_on", { n: st }) : t("home_hello")),
       h("div",{class:"home-hero-act"},
@@ -74,77 +74,69 @@ VIEWS.home = () => {
   root.append(h("div",{class:"grid4"},
     h("button",{class:"card stat",style:"text-align:left",onclick:()=>go("lessons")}, h("b",null,Object.values(A.prog.lessons).filter(x=>x.done).length), h("span",null,t("lessons_done"))),
     h("button",{class:"card stat",style:"text-align:left",onclick:()=>go("review")}, h("b",null,srsDue().length), h("span",null,t("stat_due"))),
-    h("div",{class:"card stat"}, h("b",null,streak()), h("span",null,t("stat_streak"))),
+    h("button",{class:"card stat",style:"text-align:left",onclick:()=>go("vocab")}, h("b",null,wordsMastered()), h("span",null,t("learned_words"))),
     h("button",{class:"card stat",style:"text-align:left",onclick:()=>go("progress")}, h("b",null,acc), h("span",null,t("stat_acc")))));
   // today's learning (recommendations from real activity)
+  // (no "Continue" here: it already leads the hero card above)
   const recs = [];
-  const nl = nextLesson();
-  if (nl) recs.push(h("button",{class:"rec",onclick:()=>go("lesson",{id:nl.id})}, h("span",{class:"qi"},icon("learn")), h("span",null, h("b",null, Object.keys(A.prog.lessons).length ? t("rec_continue") : t("rec_start")), h("div",{class:"small muted"}, T(nl.title)+" · "+stageLabel(nl.level)))));
   const due = srsDue().length; if (due) recs.push(h("button",{class:"rec",onclick:()=>go("review")}, h("span",{class:"qi"},icon("review")), h("b",null,t("rec_review",{n:due}))));
   const tried = SKILLS.filter(k => (A.prog.skills[k]||{}).t >= 5).sort((a,b)=>skillPct(a)-skillPct(b));
   const weak = tried[0] || (A.prog.answers.t ? SKILLS.find(k=>!(A.prog.skills[k]||{}).t) : null);
   if (weak){ const [v,p] = SKILL_ACTION[weak]; recs.push(h("button",{class:"rec",onclick:()=>go(v,p)}, h("span",{class:"qi"},icon("practice")), h("b",null,t("rec_weak",{s:t("sk_"+weak).toLowerCase()})))); }
   const q = Object.values(A.byType.quizzes||{}).find(q => !A.prog.lessons["quiz:"+q.id]);
   if (q) recs.push(h("button",{class:"rec",onclick:()=>go("quiz",{id:q.id})}, h("span",{class:"qi"},icon("star")), h("span",null, h("b",null,t("rec_quiz")), h("div",{class:"small muted"},T(q.title)))));
-  root.append(h("section",{class:"sect"}, h("h2",null,t("today")), h("div",{class:"grid2"}, recs)));
+  if (recs.length) root.append(h("section",{class:"sect"}, h("h2",null,t("today")), h("div",{class:"rec-grid"}, recs)));
 
-  // Lao Language Labs
-  const labsBox = h("div",{class:"grid3"},
-    h("button",{class:"card",style:"text-align:left;display:flex;align-items:center;gap:12px",onclick:()=>go("tone_lab")},
-      h("span",{class:"qi",style:"background:var(--surface-2);color:var(--accent)"}, icon("spark")),
-      h("div",null, h("b",null,lang()==="lo"?"ຫ້ອງສຽງວັນນະຍຸດ":"Lao Tone Lab"), h("div",{class:"small muted"},"6 Pitch Contours & Minimal Pairs"))
-    ),
-    h("button",{class:"card",style:"text-align:left;display:flex;align-items:center;gap:12px",onclick:()=>go("pronounce_lab")},
-      h("span",{class:"qi",style:"background:var(--surface-2);color:var(--accent)"}, icon("speaker")),
-      h("div",null, h("b",null,lang()==="lo"?"ການອອກສຽງ & ຕົວສະກົດ":"Pronunciation Lab"), h("div",{class:"small muted"},"8 Final Consonants & Vowel Length"))
-    ),
-    h("button",{class:"card",style:"text-align:left;display:flex;align-items:center;gap:12px",onclick:()=>go("particle_lab")},
-      h("span",{class:"qi",style:"background:var(--surface-2);color:var(--accent)"}, icon("flame")),
-      h("div",null, h("b",null,lang()==="lo"?"ຄຳລົງທ້າຍ & ຄຳຊ່ວຍ":"Particle Lab"), h("div",{class:"small muted"},"ເດີ້, ເນາະ, ຕິ, ດອກ, ໃດ໋, ແດ່"))
-    ),
-    h("button",{class:"card",style:"text-align:left;display:flex;align-items:center;gap:12px",onclick:()=>go("kinship_lab")},
-      h("span",{class:"qi",style:"background:var(--surface-2);color:var(--accent)"}, icon("users")),
-      h("div",null, h("b",null,lang()==="lo"?"ຄຳແທນນາມ & ສາຍພົວພັນ":"Kinship & Pronouns"), h("div",{class:"small muted"},"ອ້າຍ, ເອື້ອຍ, ນ້ອງ, ລຸງ, ປ້າ"))
-    ),
-    h("button",{class:"card",style:"text-align:left;display:flex;align-items:center;gap:12px",onclick:()=>go("classifiers_lab")},
-      h("span",{class:"qi",style:"background:var(--surface-2);color:var(--accent)"}, icon("layers")),
-      h("div",null, h("b",null,lang()==="lo"?"ລັກສະນະນາມ":"Classifiers Lab"), h("div",{class:"small muted"},"ຄົນ, ໂຕ, ຫົວ, ຄັນ, ຫຼັງ, ໜ່ວຍ"))
-    ),
-    h("button",{class:"card",style:"text-align:left;display:flex;align-items:center;gap:12px",onclick:()=>go("culture_lab")},
-      h("span",{class:"qi",style:"background:var(--surface-2);color:var(--accent)"}, icon("globe")),
-      h("div",null, h("b",null,lang()==="lo"?"ວັດທະນະທຳລາວ":"Lao Culture Lab"), h("div",{class:"small muted"},"Baci, Sabaidee, Dialects & Context"))
-    ),
-    h("button",{class:"card",style:"text-align:left;display:flex;align-items:center;gap:12px",onclick:()=>go("videos")},
-      h("span",{class:"qi",style:"background:var(--surface-2);color:var(--accent)"}, icon("video")),
-      h("div",null, h("b",null,lang()==="lo"?"ວິດີໂອບົດຮຽນ":"Video Lessons"), h("div",{class:"small muted"},"Native Speakers & Synced Transcripts"))
-    ),
-    h("button",{class:"card",style:"text-align:left;display:flex;align-items:center;gap:12px",onclick:()=>go("handwriting")},
-      h("span",{class:"qi",style:"background:var(--surface-2);color:var(--accent)"}, icon("pen")),
-      h("div",null, h("b",null,lang()==="lo"?"ຝຶກຂຽນຕົວອັກສອນ":"Handwriting Studio"), h("div",{class:"small muted"},"Interactive Canvas & Stroke Guides"))
-    )
-  );
-  root.append(h("section",{class:"sect"}, h("h2",null,lang()==="lo"?"ຫ້ອງທົດລອງພາສາລາວ (Lao Language Labs)":"Lao Language Labs & Culture"), labsBox));
-  // skills + weak areas
-  const skills = h("div",{class:"stack",style:"gap:12px"}, xpCard(true), h("div",{class:"card stack",style:"gap:10px"}, SKILLS.map(masteryRow)));
-  // recent lessons
-  const recent = Object.entries(A.prog.lessons).filter(([id])=>A.byType.lessons[id]).sort((a,b)=>b[1].at-a[1].at).slice(0,4);
-  const recentBox = h("div",{class:"list-card"}, recent.length ? recent.map(([id,x]) => { const l = A.byType.lessons[id];
-    return h("button",{class:"item-row",onclick:()=>go("lesson",{id})}, h("span",{class:"stepnum done"},icon("check")), h("span",null, h("div",{class:"ttl"},T(l.title)), h("div",{class:"sub"}, fmtDate(x.at, lang())+(x.total?" · "+x.score+"/"+x.total:""))), icon("right")); }) : h("p",{class:"muted",style:"padding:14px"},t("no_rows")));
-  root.append(h("div",{class:"grid2"}, h("section",{class:"sect"}, h("div",{class:"spread"}, h("h2",null,t("skills")), h("button",{class:"btn sm ghost",onclick:()=>go("progress")}, t("view_all"))), skills),
-    h("section",{class:"sect"}, h("h2",null,t("recent")), recentBox, achievementsEl(true))));
-  // new content
+  // Lao Language Labs: one even grid of tiles (4 across on wide screens, 2 on phones: icon above, two-line text)
+  const LABS = [
+    ["tone_lab","spark",{ en:"Lao Tone Lab", lo:"ຫ້ອງສຽງວັນນະຍຸດ", zh:"声调实验室" },{ en:"6 pitch contours & minimal pairs", lo:"6 ລະດັບສຽງ ແລະ ຄູ່ຄຳທຽບ", zh:"6种音调与最小对立词" }],
+    ["pronounce_lab","speaker",{ en:"Pronunciation Lab", lo:"ການອອກສຽງ & ຕົວສະກົດ", zh:"发音实验室" },{ en:"Final consonants & vowel length", lo:"ຕົວສະກົດ ແລະ ຄວາມຍາວສະຫຼະ", zh:"韵尾与元音长短" }],
+    ["particle_lab","flame",{ en:"Particle Lab", lo:"ຄຳລົງທ້າຍ & ຄຳຊ່ວຍ", zh:"语气词" },{ en:"ເດີ້, ເນາະ, ຕິ, ດອກ, ແດ່" }],
+    ["kinship_lab","users",{ en:"Kinship & Pronouns", lo:"ຄຳແທນນາມ & ສາຍພົວພັນ", zh:"亲属与代词" },{ en:"ອ້າຍ, ເອື້ອຍ, ນ້ອງ, ລຸງ, ປ້າ" }],
+    ["classifiers_lab","layers",{ en:"Classifiers Lab", lo:"ລັກສະນະນາມ", zh:"量词" },{ en:"ຄົນ, ໂຕ, ຫົວ, ຄັນ, ຫຼັງ, ໜ່ວຍ" }],
+    ["culture_lab","globe",{ en:"Lao Culture Lab", lo:"ວັດທະນະທຳລາວ", zh:"老挝文化" },{ en:"Baci, greetings, dialects & context", lo:"ບາສີ, ການທັກທາຍ, ພາສາຖິ່ນ", zh:"拴线礼、问候、方言" }],
+    ["videos","video",{ en:"Video Lessons", lo:"ວິດີໂອບົດຮຽນ", zh:"视频课程" },{ en:"Native speakers & synced transcripts", lo:"ຄົນລາວເວົ້າ ພ້ອມບົດຖອດຄວາມ", zh:"母语者与同步字幕" }],
+    ["handwriting","pen",{ en:"Handwriting Studio", lo:"ຝຶກຂຽນຕົວອັກສອນ", zh:"书写练习" },{ en:"Trace letters with stroke guides", lo:"ຂຽນຕາມເສັ້ນນຳ", zh:"按笔顺描写字母" }]
+  ];
+  const labsBox = h("div",{class:"lab-grid"}, LABS.map(([view, ic, title, sub]) =>
+    h("button",{class:"lab-tile",onclick:()=>go(view)}, h("span",{class:"qi"}, icon(ic)),
+      h("span",{class:"lab-txt"}, h("b",null, tr(title, lang())), h("small",null, tr(sub, lang()))))));
+  root.append(h("section",{class:"sect"}, h("h2",null, tr({ en:"Labs & culture", lo:"ຫ້ອງທົດລອງພາສາ ແລະ ວັດທະນະທຳ", zh:"实验室与文化" }, lang())), labsBox));
+  // progress: one slim strip (level and XP, today's goal, badges) that opens the Progress page, where the full skill
+  // list and every achievement live; recent lessons only when there are some
+  const lv = level(), today = todayXP(), goal = A.rules.dailyGoal, ach = achievements(), got = ach.filter(x => x.earned).length;
+  const strip = h("button",{class:"card home-prog",type:"button",onclick:()=>go("progress"),"aria-label":t("nav_progress")},
+    h("span",{class:"xp-badge"}, h("small",null,t("lvl")), h("b",null, lv.level)),
+    h("span",{class:"home-prog-main"},
+      h("span",{class:"home-prog-top"}, h("b",null, (A.prog.xp||0).toLocaleString()+" XP"), h("span",{class:"muted"}, t("to_next",{ n: lv.toNext, l: lv.level+1 }))),
+      h("span",{class:"bar",role:"progressbar","aria-valuenow":String(lv.pct),"aria-valuemin":"0","aria-valuemax":"100"}, h("i",{style:`width:${lv.pct}%`}))),
+    h("span",{class:"home-prog-stat"}, icon("star"), h("span",null, h("b",{class:"tabnum"}, Math.min(today, goal)+" / "+goal+" XP"), h("small",null, t("daily_goal")))),
+    h("span",{class:"home-prog-stat"}, icon("trophy"), h("span",null, h("b",{class:"tabnum"}, got+" / "+ach.length), h("small",null, t("achievements")))),
+    h("span",{class:"home-prog-go","aria-hidden":"true"}, icon("right")));
+  root.append(h("section",{class:"sect"}, h("h2",null,t("nav_progress")), strip));
+  const recent = Object.entries(A.prog.lessons).filter(([id])=>A.byType.lessons[id]).sort((a,b)=>b[1].at-a[1].at).slice(0,3);
+  if (recent.length) root.append(h("section",{class:"sect"}, h("h2",null,t("recent")), h("div",{class:"list-card"}, recent.map(([id,x]) => { const l = A.byType.lessons[id];
+    return h("button",{class:"item-row",onclick:()=>go("lesson",{id})}, h("span",{class:"stepnum done"},icon("check")), h("span",null, h("div",{class:"ttl"},T(l.title)), h("div",{class:"sub"}, fmtDate(x.at, lang())+(x.total?" · "+x.score+"/"+x.total:""))), icon("right")); }))));
+  // what's new: one slim row; the plan card only for free learners (paid learners see their plan under Account)
   const rel = (A.B.releases||[]).slice().sort((a,b)=>String(b.date).localeCompare(String(a.date)))[0];
-  if (rel) root.append(h("section",{class:"card spread"}, h("div",null, h("span",{class:"eyebrow"},t("new_content")+(rel.date ? " · "+rel.date : "")), h("h3",null,T(rel.title)), h("p",{class:"muted small"+(expLang()==="lo"?" lo":"")}, T(rel.notes))), h("button",{class:"btn",onclick:()=>go("news")}, t("view_all"), icon("right"))));
-  // plan
-  const acc2 = A.access;
-  root.append(h("section",{class:"card spread"}, h("div",null, h("span",{class:"eyebrow"},t("your_plan")), h("h3",null, tierName(A.tier>=99?3:A.tier)), acc2 && acc2.expiresAt ? h("p",{class:"small muted"}, t("expires")+": "+fmtDate(acc2.expiresAt, lang())) : null), h("button",{class:"btn sm ghost",onclick:()=>go("account")}, t("nav_account"))));
+  if (rel) root.append(h("button",{class:"card home-news",type:"button",onclick:()=>go("news")},
+    h("span",{class:"qi"}, icon("spark")),
+    h("span",{class:"home-news-txt"}, h("span",{class:"eyebrow"}, t("new_content")+(rel.date ? " · "+fmtDate(rel.date, lang()) : "")), h("b",null,T(rel.title)), h("small",{class:"muted"+(expLang()==="lo"?" lo":"")}, T(rel.notes))),
+    icon("right")));
+  if (A.tier <= 1) root.append(h("section",{class:"card spread home-plan"}, h("div",null, h("span",{class:"eyebrow"},t("your_plan")), h("h3",null, tierName(A.tier))), h("button",{class:"btn sm",onclick:()=>go("account")}, t("nav_account"))));
   return root;
 };
 export function achievementsEl(compact){
-  const list = achievements(), got = list.filter(a => a.earned).length;
-  const shown = compact ? list.filter(a => a.earned).slice(-4).concat(list.filter(a => !a.earned).slice(0, 2)) : list;
-  return h("div",{class:"sect",style:compact?"margin-top:14px":""}, h("h3",null,t("achievements"), h("span",{class:"chip",style:"margin-left:8px"}, got+" / "+list.length)),
-    h("div",{class:"badges"}, shown.map(a => h("span",{class:"badge"+(a.earned?"":" off"),title:t("achd_"+a.id)}, icon(a.earned ? "trophy" : "lock"), t("ach_"+a.id)))));
+  const list = achievements(), earned = list.filter(a => a.earned), locked = list.filter(a => !a.earned);
+  const badge = a => h("span",{class:"badge"+(a.earned?"":" off"),title:t("achd_"+a.id)}, icon(a.earned ? "trophy" : "lock"), t("ach_"+a.id));
+  // earned first; the locked ones stay folded behind one "+N locked" button (open them to see what is next)
+  const lockedBox = h("div",{class:"badges",hidden:true}, locked.map(badge));
+  const more = locked.length ? h("button",{class:"badge badge-more",type:"button","aria-expanded":"false",onclick:e=>{
+    const open = lockedBox.hidden; lockedBox.hidden = !open; e.currentTarget.setAttribute("aria-expanded", String(open));
+    e.currentTarget.lastChild.textContent = open ? tr({ en:"Hide locked", lo:"ເຊື່ອງທີ່ຍັງລັອກ", zh:"收起未解锁" }, lang()) : "+"+locked.length+" "+tr({ en:"locked", lo:"ຍັງລັອກ", zh:"未解锁" }, lang()); }},
+    icon("lock"), h("span",null, "+"+locked.length+" "+tr({ en:"locked", lo:"ຍັງລັອກ", zh:"未解锁" }, lang()))) : null;
+  return h("div",{class:"sect",style:compact?"margin-top:14px":""}, h("h3",null,t("achievements"), h("span",{class:"chip",style:"margin-left:8px"}, earned.length+" / "+list.length)),
+    h("div",{class:"stack",style:"gap:8px"}, h("div",{class:"badges"}, earned.map(badge), more), lockedBox));
 }
 // XP, level and today's goal
 export function xpCard(compact){
@@ -176,7 +168,7 @@ VIEWS.paths = () => {
   const paths = Object.values(A.byType.paths||{}).sort((a,b)=>(a.order||0)-(b.order||0));
   const locked = A.catalog.filter(c => c.type==="paths" && c.tier > A.tier);
   const card = p => { const steps = pathSteps(p); const done = steps.filter(s => s.type==="lesson" && lessonDone(s.id)).length; const lessons = steps.filter(s=>s.type==="lesson").length;
-    return h("button",{class:"pcard",onclick:()=>go("path",{id:p.id})}, h("span",{class:"qi",lang:"zh-CN"}, p.kind==="level" ? String(p.level) : icon(p.kind==="skill"?"layers":"path")),
+    return h("button",{class:"pcard",onclick:()=>go("path",{id:p.id})}, h("span",{class:"qi"}, p.kind==="level" ? String(p.level) : icon(p.kind==="skill"?"layers":"path")),
       h("div",{style:"flex:1"}, h("b",null,T(p.title)), h("span",{class:expLang()==="lo"?"lo":""},T(p.desc)), lessons ? h("div",{class:"bar",style:"margin-top:8px"},h("i",{style:`width:${100*done/lessons}%`})) : null)); };
   return h("div",null, pageHead(t("nav_paths"), t("learn_sub")),
     h("div",{class:"grid2"}, paths.map(card), locked.map(c => h("div",Object.assign(lockedRow(c.tier),{class:"pcard locked-row"}), h("span",{class:"qi"},icon("lock")), h("div",null, h("b",null,T(c.title)), lockBadge(c.tier))))));
@@ -190,7 +182,7 @@ VIEWS.path = ({ id }) => {
     if (s.type==="page"){ title = t({pinyin:"nav_pinyin",chars:"nav_chars",speak:"nav_speak",gen:"nav_gen",dict:"nav_dict"}[s.id]||"nav_home"); open = () => go(s.id); }
     else if (s.type==="pattern"){ const pt = A.P[s.id]; if (pt){ title = pt.hz; sub = pMeaning(pt); open = () => go("pattern",{n:pt.n}); done = !!A.prog.patterns[pt.n]; } else lock = lockedItem("patterns","p"+String(s.id).padStart(3,"0")); }
     else { const [col, view] = map[s.type]||[]; const d = col && A.byType[col][s.id];
-      if (d){ title = T(d.title); sub = d.level ? "Stage "+d.level : ""; open = () => go(view,{id:s.id}); done = s.type==="lesson" ? lessonDone(s.id) : !!A.prog.lessons[s.type+":"+s.id]; }
+      if (d){ title = T(d.title); sub = d.level ? stageN(d.level) : ""; open = () => go(view,{id:s.id}); done = s.type==="lesson" ? lessonDone(s.id) : !!A.prog.lessons[s.type+":"+s.id]; }
       else { lock = lockedItem(col, s.id); if (lock) title = T(lock.title); } }
     if (!title && !lock) return;
     list.append(h("button",{class:"item-row"+(lock?" locked-row":""),onclick:()=>lock ? upgradeSheet({ tier:lock.tier }) : open&&open()}, h("span",{class:"stepnum"+(done?" done":"")}, done ? icon("check") : String(i+1)), h("span",null, h("div",{class:"ttl "+(isHan(title[0])?"hz":"")}, title), h("div",{class:"sub"}, sub, lock ? lockBadge(lock.tier) : "")), lock ? icon("lock") : icon("right")));
@@ -213,7 +205,7 @@ VIEWS.lessons = ({ lv }) => {
           : h("button",{class:"item-row",onclick:()=>go("lesson",{id:l.id})}, h("span",{class:"stepnum"+(lessonDone(l.id)?" done":"")}, lessonDone(l.id)?icon("check"):String(l.order||"")), h("span",null, h("div",{class:"ttl"},T(l.title)), h("div",{class:"sub"+(expLang()==="lo"?" lo":"")}, T(l.desc).slice(0,110))), icon("right"))))); });
     if (!box.childElementCount) box.append(h("div",{class:"empty"},t("no_rows")));
   };
-  const seg = h("div",{class:"seg"}, [0,1,2,3,4,5,6].map(n => h("button",{"aria-pressed":String(level===n),onclick:e=>{ level=n; $$("button",seg).forEach(b=>b.setAttribute("aria-pressed","false")); e.currentTarget.setAttribute("aria-pressed","true"); draw(); }}, n?("Stage "+n):t("all_levels"))));
+  const seg = h("div",{class:"seg"}, [0,1,2,3,4,5,6].map(n => h("button",{"aria-pressed":String(level===n),onclick:e=>{ level=n; $$("button",seg).forEach(b=>b.setAttribute("aria-pressed","false")); e.currentTarget.setAttribute("aria-pressed","true"); draw(); }}, n?(stageN(n)):t("all_levels"))));
   draw();
   return h("div",null, pageHead(t("nav_lessons"), t("learn_sub")), h("div",{style:"margin-bottom:14px;overflow-x:auto"}, seg), box);
 };
@@ -239,7 +231,7 @@ function lessonView(id, l){
   // vocabulary
   if ((l.vocab||[]).length){ const D = dict();
     root.append(h("section",{class:"sect"}, h("div",{class:"spread"}, h("h2",null,t("vocabulary")+" ("+l.vocab.length+")"), h("button",{class:"btn sm",onclick:()=>go("vocab",{words:l.vocab, title:T(l.title)})}, icon("review"), t("flashcards"))),
-      h("div",{class:"vgrid"}, l.vocab.map(w => h("button",{class:"vcard",onclick:()=>openWord(w)}, h("span",{class:"hz",lang:"zh-CN"},w), h("span",{html:pyHTML(D[w]?D[w].p:"")}), h("span",{class:"m"+(EL==="lo"&&D[w]&&D[w].lo?" lo":"")}, (meaning(w, EL)||"").split(";")[0])))))); }
+      h("div",{class:"vgrid"}, l.vocab.map(w => h("button",{class:"vcard",onclick:()=>openWord(w)}, h("span",{class:"hz lo",lang:"lo"},w), h("span",{html:pyHTML(D[w]?D[w].p:"")}), h("span",{class:"m"+(EL==="lo"&&D[w]&&D[w].lo?" lo":"")}, (meaning(w, EL)||"").split(";")[0])))))); }
   // grammar
   const gs = (l.grammar||[]).map(g=>A.byType.grammar[g]).filter(Boolean);
   if (gs.length) root.append(h("section",{class:"sect"}, h("h2",null,t("grammar")), h("div",{class:"list-card"}, gs.map(g => h("button",{class:"item-row",onclick:()=>go("grammarItem",{id:g.id})}, h("span",{class:"stepnum"},icon("layers")), h("span",null, h("div",{class:"ttl"},T(g.title)), h("div",{class:"sub hz"}, g.structure)), icon("right"))))));
@@ -281,7 +273,7 @@ VIEWS.vocab = ({ words, title, lv }) => {
     box.append(h("div",{class:"row",style:"margin-bottom:12px"}, h("span",{class:"muted"}, ws.length+" "+t("word_count")+" · "+wordsMastered()+" "+t("learned_words")),
       h("button",{class:"btn sm primary",onclick:()=>go("cards", words ? { words, title } : { stage:level })}, icon("cards"), t("fc_title"))),
       h("div",{class:"vgrid"}, ws.slice(0,300).map(w => h("button",{class:"vcard",onclick:()=>openWord(w)}, h("span",{class:"hz lo",lang:"lo"},w), h("span",{html:pyHTML(D[w]?D[w].p:"")}), h("span",{class:"m"+(EL==="lo"&&D[w]&&D[w].lo?" lo":"")}, (meaning(w,EL)||"").split(";")[0].slice(0,40)))))); };
-  const seg = words ? null : h("div",{class:"seg",style:"margin-bottom:14px"}, [1,2,3,4,5,6].map(n => h("button",{"aria-pressed":String(level===n),onclick:e=>{ level=n; $$("button",seg).forEach(b=>b.setAttribute("aria-pressed","false")); e.currentTarget.setAttribute("aria-pressed","true"); draw(); }}, "Stage "+n)));
+  const seg = words ? null : h("div",{class:"seg",style:"margin-bottom:14px"}, [1,2,3,4,5,6].map(n => h("button",{"aria-pressed":String(level===n),onclick:e=>{ level=n; $$("button",seg).forEach(b=>b.setAttribute("aria-pressed","false")); e.currentTarget.setAttribute("aria-pressed","true"); draw(); }}, stageN(n))));
   draw();
   return h("div",null, pageHead(title ? t("vocabulary")+" · "+title : t("nav_vocab"), words ? null : t("dict_sub")), seg, box);
 };

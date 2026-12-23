@@ -4,7 +4,7 @@
 // ones in the Lab) → Build sentences from shuffled blocks → Fix the wrong word order → Master a short challenge.
 // Logic: js/shared/pattern-studio.js · blocks and exercises: ./blocks.js · progress: progress.pstudio (core.js).
 import { h, icon, toast, pyHTML, tr, reducedMotion, debounce, todayKey } from "../shared/ui.js";
-import { t, lang, secName } from "../shared/i18n.js";
+import { t, lang, secName, stageN } from "../shared/i18n.js";
 import { dict } from "../shared/dict.js";
 import { speak } from "../shared/speech.js";
 import { ensureTokens, toggleBtn } from "../shared/widgets.js";
@@ -58,7 +58,7 @@ PATTERN_VIEWS.patterns = (params = {}) => {
       p.py ? h("span", { class: "ps-card-py", html: pyHTML(p.py) }) : null,
       h("span", { class: "ps-card-m" + (expLang() === "lo" ? " lo" : "") }, meaningOf(p)),
       p.formula ? h("span", { class: "ps-card-f" }, formulaBlocks(p.formula)) : null,
-      h("span", { class: "ps-card-foot" }, dots(m), h("small", { class: "muted" }, "Stage " + (p.level || 1))));
+      h("span", { class: "ps-card-foot" }, dots(m), h("small", { class: "muted" }, stageN(p.level || 1))));
   };
   const drawGrid = () => {
     const items = filterPatterns(list, { stage: MAP.stage, status: MAP.status, q: MAP.q, meaningOf: allMeanings }, progOf, now);
@@ -78,7 +78,7 @@ PATTERN_VIEWS.patterns = (params = {}) => {
   const drawTabs = () => put(stageTabs, ...[0, ...stages].map(s => {
     const inS = s ? list.filter(p => (p.level || 1) === s) : list, d = inS.filter(p => patternStatus(progOf(p), now) === "mastered").length;
     return h("button", { role: "tab", class: "ps-tab", "aria-selected": String(MAP.stage === s), onclick: () => { MAP.stage = s; drawTabs(); drawGrid(); } },
-      h("b", null, s ? "Stage " + s : t("ps_all")), h("span", { class: "ps-tab-bar", style: "--p:" + (inS.length ? Math.round(100 * d / inS.length) : 0) }, h("i")),
+      h("b", null, s ? stageN(s) : t("ps_all")), h("span", { class: "ps-tab-bar", style: "--p:" + (inS.length ? Math.round(100 * d / inS.length) : 0) }, h("i")),
       h("small", { class: "tabnum" }, d + "/" + inS.length));
   }));
   const statusSel = h("select", { class: "input ps-status", "aria-label": t("ps_status"), onchange: e => { MAP.status = e.target.value; drawStats(); drawGrid(); } },
@@ -297,7 +297,7 @@ PATTERN_VIEWS.pattern = ({ n, step }) => {
   const sub = EL !== "lo" && x.lo && x.lo.meaning ? x.lo.meaning : "";
   drawHeadRing(); drawStatus();
   put(root,
-    h("div", { class: "crumb" }, h("button", { onclick: () => go("patterns") }, t("nav_patterns")), "›", h("button", { onclick: () => go("patterns", { stage: p.level || 1 }) }, "Stage " + (p.level || 1)), "›", h("span", null, num(p.n))),
+    h("div", { class: "crumb" }, h("button", { onclick: () => go("patterns") }, t("nav_patterns")), "›", h("button", { onclick: () => go("patterns", { stage: p.level || 1 }) }, stageN(p.level || 1)), "›", h("span", null, num(p.n))),
     h("section", { class: "card ps-head" },
       h("div", { class: "ps-head-l" },
         h("div", { class: "row ps-head-meta" }, h("span", { class: "ps-no tabnum" }, num(p.n)), p.sec ? h("span", { class: "chip" }, p.sec + " · " + secName(p.sec)) : null, headStatus),

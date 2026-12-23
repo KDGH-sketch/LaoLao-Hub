@@ -1,6 +1,6 @@
 // Shared learning widgets: sentences with word-by-word breakdown, the word sheet, stroke order.
 import { h, $$, icon, pyHTML, isHan, esc, toast, tr, leave } from "./ui.js";
-import { t, lang } from "./i18n.js";
+import { t, lang, stageN } from "./i18n.js";
 import { dict, chars, gloss, meaning, segment } from "./dict.js";
 import { createPad } from "./handwriting/pad.js";
 import { playDemo } from "./handwriting/animator.js";
@@ -37,7 +37,7 @@ export function toggleBtn(id, data, cls="ib"){
 export function sentenceEl(s, opts={}){
   const markers = opts.markers || [];
   const mset = markRanges(s.zh, markers);
-  const zhEl = h("div",{class:"zh",lang:"zh-CN"}); let pos = 0;
+  const zhEl = h("div",{class:"zh",lang:"lo"}); let pos = 0;
   (s.tokens||[]).forEach(tk => {
     const mk = [...tk.z].some((_,k)=>mset.has(pos+k)); pos += tk.z.length;
     if (!isHan(tk.z[0])) zhEl.append(h("span",{class:"punct"}, tk.z));
@@ -67,7 +67,7 @@ function fillBreakdown(bd, s, mset){
     if (!isHan(tk.z[0])) return;
     const d = dict()[tk.z], r = roles[tk.z];
     bd.append(h("div",{class:"bd-cell"+(mk?" mk":""),role:"button",tabindex:"0",onclick:()=>openWord(tk.z),onkeydown:e=>{ if (e.key==="Enter") openWord(tk.z); }},
-      h("span",{class:"hz",lang:"zh-CN"}, tk.z), h("span",{class:"bd-py",html:pyHTML(tk.p)}),
+      h("span",{class:"hz",lang:"lo"}, tk.z), h("span",{class:"bd-py",html:pyHTML(tk.p)}),
       h("span",{class:"bd-gl"+(ctx.exp()==="lo"?" lo":"")}, gloss(tk.z, ctx.exp())),
       r ? h("span",{class:"bd-role"}, tr(r.role, ctx.exp())) : (d && d.pos ? h("span",{class:"bd-pos"}, posName(d.pos)) : null)));
   });
@@ -104,7 +104,7 @@ export function entryEl(w){
       h("button",{class:"btn sm",onclick:()=>speak(w)}, icon("play"), t("play")),
       h("button",{class:"btn sm","aria-label":t("slow"),onclick:()=>speak(w,{slow:1})}, icon("slow"))),
     h("div",{class:"epy",html:pyHTML(py)}),
-    h("div",{class:"row"}, d&&d.pos?h("span",{class:"chip"},posName(d.pos)):null, d&&d.h?h("span",{class:"chip lv"},"Stage "+d.h):null)));
+    h("div",{class:"row"}, d&&d.pos?h("span",{class:"chip"},posName(d.pos)):null, d&&d.h?h("span",{class:"chip lv"},stageN(d.h)):null)));
   if (d){
     const kv = h("dl",{class:"kv"}, h("dt",null,"English"), h("dd",null,d.en));
     if (d.lo) kv.append(h("dt",null,t("lao")), h("dd",{class:"lo"},d.lo));

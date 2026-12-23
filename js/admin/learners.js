@@ -42,7 +42,7 @@ export async function viewLearners(p){
       h("input",{class:"input grow",placeholder:t("search_learners"),value:q,oninput:debounce(e=>{q=e.target.value; draw();},120)}),
       h("select",{class:"input","aria-label":t("filter_status"),onchange:e=>{fs=e.target.value; draw();}}, [["",t("filter_status")+": "+t("all")],["active",t("active")],["expired",t("expired")],["suspended",t("suspended")],["cancelled",t("cancelled")],["disabled",t("disable")]].map(([v,l])=>h("option",{value:v},l))),
       h("select",{class:"input","aria-label":t("filter_plan"),onchange:e=>{fp=e.target.value; draw();}}, h("option",{value:""},t("filter_plan")+": "+t("all")), S.plans.map(pl=>h("option",{value:pl.id},planName(pl.id))))),
-    h("div",{class:"tbl-wrap"}, h("table",{class:"tbl"}, h("thead",null,h("tr",null, [t("learner"),t("plan"),t("status"),t("expiry"),t("level"),t("last_active")].map(x=>h("th",null,x)))), body)));
+    h("div",{class:"tbl-wrap"}, h("table",{class:"tbl tbl-cards"}, h("thead",null,h("tr",null, [t("learner"),t("plan"),t("status"),t("expiry"),t("level"),t("last_active")].map(x=>h("th",null,x)))), body)));
   draw();
   return wrap;
 }

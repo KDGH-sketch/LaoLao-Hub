@@ -278,11 +278,33 @@ export function discardDialog(){
     actions:[{ label:t("dc_keep"), value:false, primary:true }, { label:t("dc_discard"), value:true, danger:true }] }).then(v => v === true);
 }
 
+// Browsers ship no Lao calendar names (lo-LA falls back to English), so Lao dates are spelled out here.
+const LO_MONTHS = ["ມັງກອນ","ກຸມພາ","ມີນາ","ເມສາ","ພຶດສະພາ","ມິຖຸນາ","ກໍລະກົດ","ສິງຫາ","ກັນຍາ","ຕຸລາ","ພະຈິກ","ທັນວາ"];
+const LO_DAYS = ["ວັນອາທິດ","ວັນຈັນ","ວັນອັງຄານ","ວັນພຸດ","ວັນພະຫັດ","ວັນສຸກ","ວັນເສົາ"];
+const pad2 = n => String(n).padStart(2,"0");
 export function fmtDate(ms, lang="en", withTime=false){
   if (!ms) return "—";
-  const d = new Date(ms); const loc = lang==="zh"?"zh-CN":lang==="lo"?"lo-LA":"en-GB";
+  const d = new Date(ms);
+  if (isNaN(d)) return "—";
+  if (lang==="lo") return d.getDate()+" "+LO_MONTHS[d.getMonth()]+" "+d.getFullYear() + (withTime ? " "+pad2(d.getHours())+":"+pad2(d.getMinutes()) : "");
+  const loc = lang==="zh"?"zh-CN":"en-GB";
   try { return d.toLocaleDateString(loc, withTime ? {year:"numeric",month:"short",day:"numeric",hour:"2-digit",minute:"2-digit"} : {year:"numeric",month:"short",day:"numeric"}); } catch(e){ return d.toISOString().slice(0,10); }
 }
+// Intl.DateTimeFormat for any language; for Lao, when the browser has no Lao data, the same parts spelled out by hand.
+const LO_NARROW = ["ອາ","ຈ","ອ","ພ","ພຫ","ສ","ສ"];
+let loIntl = null;
+export function fmtParts(d, lang, o){
+  if (lang==="lo"){
+    if (loIntl===null) try { loIntl = new Intl.DateTimeFormat("lo-LA",{month:"long"}).format(new Date(2026,11,1))===LO_MONTHS[11]; } catch(e){ loIntl = false; }
+    if (!loIntl){
+      const wd = o.weekday==="narrow" ? LO_NARROW[d.getDay()] : o.weekday==="short" ? LO_DAYS[d.getDay()].replace(/^ວັນ/,"") : o.weekday ? LO_DAYS[d.getDay()] : "";
+      return [wd, o.day ? d.getDate() : "", o.month ? LO_MONTHS[d.getMonth()] : "", o.year ? d.getFullYear() : ""].filter(x => x!=="").join(" ");
+    }
+  }
+  try { return new Intl.DateTimeFormat(lang==="lo"?"lo-LA":lang==="zh"?"zh-CN":"en-GB", o).format(d); } catch(e){ return d.toDateString(); }
+}
+// "Tuesday 22 December" (ວັນອັງຄານ 22 ທັນວາ · 12月22日星期二): today's date line on the Home hero.
+export const fmtDay = (d=new Date(), lang="en") => fmtParts(d, lang, {weekday:"long",day:"numeric",month:"long"});
 export const todayKey = (d=new Date()) => d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
 export function errText(e){
   const c = e && e.code || "";
@@ -318,4 +340,18 @@ export function videoSource(url){
 function ytSource(id, start){
   return { kind: "youtube", id, src: `https://www.youtube.com/embed/${id}?rel=0${start ? "&start=" + start : ""}`,
     watch: `https://www.youtube.com/watch?v=${id}`, thumb: `https://i.ytimg.com/vi/${id}/hqdefault.jpg` };
+}
+
+// Tables marked .tbl-cards turn into one card per row on phones (css/admin.css); each cell shows its column name,
+// copied here from the header so no table has to repeat it. Re-runs whenever rows are drawn.
+export function autoLabelTables(root=document.body){
+  let queued = false;
+  const run = () => { queued = false;
+    for (const tb of root.querySelectorAll("table.tbl-cards")){
+      const names = [...tb.querySelectorAll("thead th")].map(th => th.textContent.trim());
+      for (const tr of tb.tBodies[0] ? tb.tBodies[0].rows : []){ let i = 0;
+        for (const td of tr.cells){ const n = names[i] || ""; if (n && td.getAttribute("data-label") !== n) td.setAttribute("data-label", n); i += td.colSpan || 1; } }
+    } };
+  new MutationObserver(() => { if (!queued){ queued = true; requestAnimationFrame(run); } }).observe(root, { childList:true, subtree:true });
+  run();
 }
