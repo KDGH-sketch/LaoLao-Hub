@@ -40,8 +40,8 @@
 
 **Interfaces:**
 - Produces:
-  - `buildSteps({ due, lesson, causes, weak, pronUnit, isNew, can }) -> Step[]`
-    - `due: number`; `lesson: { id } | null`; `causes: [{ code, n, words }]` (from `causeSummary`); `weak: [{ kind:"focus"|"tone", key, v }]` (from `weakSpots`); `pronUnit: (weakEntry) -> unitId | null`; `isNew: boolean`; `can: (view, params) -> boolean`.
+  - `buildSteps({ due, lesson, causes, weak, pronUnit, isNew, can, exclude }) -> Step[]`
+    - `due: number`; `lesson: { id } | null`; `causes: [{ code, n, words }]` (from `causeSummary`); `weak: [{ kind:"focus"|"tone", key, v }]` (from `weakSpots`); `pronUnit: (weakEntry) -> unitId | null`; `isNew: boolean`; `can: (view, params) -> boolean`; `exclude: string[]` (step ids to skip; the next cause / usable weak spot is picked instead).
     - `Step = { id, kind:"review"|"lesson"|"fix"|"say"|"check", ref, focus?, done:false }`. Ids: `"review"`, `"lesson:"+id`, `"fix:"+code`, `"say:"+unitId`, `"check"`. `focus` on say steps is the weak entry (`{kind,key,v}`) for the label.
   - `stepRoute(step) -> [view, params]`: review → `["review",{mode:"session"}]`; lesson → `["lesson",{id:ref}]`; fix → `["review",{mode:"session",cause:ref}]`; say → `["speak",{unit:ref}]`; check → `["speak",{check:1}]`.
   - `stepMinutes(step, due) -> number` per Global Constraints.
@@ -111,7 +111,7 @@ Strings (English; Lao and Chinese translated in the same style as neighbouring k
 - `tp_done` "Today's plan done", `tp_more` "Do more"
 - Cause names reuse Smart Review's labels `rv_c_<code>`; sound/tone names reuse `pn_f_<focus>` / `pn_tone_n`.
 
-Behaviour: if `todayPlan().steps` is empty, render nothing. "Do more" appends one step built by `buildSteps` with the done steps' ids excluded (first new one), saves, and redraws.
+Behaviour: if `todayPlan().steps` is empty, render nothing. "Do more" calls buildSteps with the same inputs and `exclude` = all current step ids, and appends the first result; if that is empty and due > 0, it appends `{ id:"review:"+(count of review steps + 1), kind:"review", ref:null, done:false }`; if still nothing, the button is hidden.
 
 - [ ] **Step 1: Write the failing e2e** `scripts/e2e_today_plan.mjs` (pattern of `scripts/e2e_review.mjs`, demo server, `learner@demo.laolao` / `demo1234`):
   - Home has `section.tplan` and no `.rec-grid`; 2–4 `.tplan-step`; header shows "0 / N".
