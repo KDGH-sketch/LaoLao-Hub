@@ -101,7 +101,7 @@ function session({ cause = "", k = "" }){
   const box = h("div",{class:"quiz"});
   const root = h("div",{class:"rv-session"}, h("div",{class:"pz-shead"}, h("button",{class:"btn sm ghost",onclick:()=>go("review",{},false)}, icon("left"), t("back")),
     h("div",{class:"pz-shead-t"}, h("small",null, t("rv_eyebrow")), h("b",null, cause ? t("rv_c_" + cause) : k ? k : t("rv_title")))), box);
-  if (!list.length){ box.append(h("div",{class:"empty"}, t("rv_empty"))); return root; }
+  if (!list.length){ if (!k && !cause) planTick("review"); box.append(h("div",{class:"empty"}, t("rv_empty"))); return root; }   // nothing Smart Review can ask: the plan's review step is done
   const make = () => {
     const qs = []; const reps = k ? 3 : 1;
     for (let r = 0; r < reps; r++) for (const it of list){ const q = reviewQuestion(it, { L: expLang(), pool: POOL });
@@ -118,7 +118,7 @@ function session({ cause = "", k = "" }){
       if (ids.length) ids.forEach(id => srsGrade(id, gradeFor(ok, m.ms))); else if (!ok && /^[຀-໿]{1,12}$/.test(q.item.k)) srsAdd("s:" + q.item.k, { type:"s", zh:q.item.k });
     },
     onFinish:r => { logEvent("review", { ref:"smart" + (cause ? ":" + cause : ""), score:r.right, total:r.total }, true);
-      if (!k) planTick("review"); if (cause) planTick("fix", cause); },
+      if (!k && !cause) planTick("review"); if (cause) planTick("fix", cause); },
     onAgain:start, onExit:()=>go("review",{},false) });
   start();
   return root;
@@ -129,7 +129,7 @@ function classic(){
   const root = h("div"), due = srsDue();
   root.append(h("div",{class:"pz-shead",style:"margin-bottom:12px"}, h("button",{class:"btn sm ghost",onclick:()=>go("review",{},false)}, icon("left"), t("back")),
     h("div",{class:"pz-shead-t"}, h("small",null, t("rv_eyebrow")), h("b",null, t("rv_classic"))), h("span",{class:"chip"}, due.length + " " + t("due_now"))));
-  if (!due.length){ root.append(h("div",{class:"empty"},t("review_empty"))); return root; }
+  if (!due.length){ planTick("review"); root.append(h("div",{class:"empty"},t("review_empty"))); return root; }   // deck cleared: the plan's review step is done
   const c = due.sort((a,b)=>a.due-b.due)[0], D = dict(), EL = expLang();
   const box = h("div",{class:"qbox flash"}); let front; const back = h("div",{class:"stack",style:"gap:6px;align-items:center;display:none"});
   if (c.type==="p"){ const p = A.P[c.n]; if (!p){ srsGrade(c.id,3); return classic(); } front = h("div",{class:"front lo"},p.hz);

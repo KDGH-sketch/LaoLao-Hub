@@ -18,7 +18,7 @@ export function planSteps(exclude = []){
   const s = pron(), C = pronCourse();
   return buildSteps({
     due: srsDue().length,
-    lesson: nextLesson() || null,
+    lesson: (l => l && !(A.prog.lessons[l.id] || {}).done ? l : null)(nextLesson()),   // all lessons done: no lesson step (nextLesson falls back to a done one)
     causes: causeSummary(troubleItems(reviewItems())),
     weak: weakSpots(s),
     pronUnit: w => (unitForWeak(C, s, w) || {}).id || null,
@@ -30,6 +30,6 @@ export function planSteps(exclude = []){
 // today's plan: the saved one, or a new one on the first visit of the day (saved at once)
 export function todayPlan(){
   const { plan, changed } = freshPlan(A.prog.plan, todayKey(), () => planSteps());
-  if (changed) savePlan(plan);
+  if (changed){ const n = srsDue().length; for (const st of plan.steps) if (st.kind === "review") st.n = n; savePlan(plan); }   // the count the plan was made with
   return mergeDone(plan, A.prog.planDone);      // steps ticked on another tab or device
 }

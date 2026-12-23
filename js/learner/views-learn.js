@@ -88,7 +88,7 @@ function drawPlan(sec, plan, M){
     const c = causes.find(x => x.code === code); return c ? c.n : null;
   };
   const label = s => {
-    if (s.kind === "review") return t("tp_review", { n: due });
+    if (s.kind === "review") return t("tp_review", { n: s.n != null ? s.n : due });
     if (s.kind === "lesson"){ const l = A.byType.lessons[s.ref]; return t("tp_lesson", { s: l ? T(l.title) : t("nav_lessons") }); }
     if (s.kind === "fix") return tN("tp_fix", t("rv_c_" + s.ref), causeN(s.ref));
     if (s.kind === "say"){ const f = s.focus || {};
