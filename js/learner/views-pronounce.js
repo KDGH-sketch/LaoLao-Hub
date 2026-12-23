@@ -209,8 +209,8 @@ function hearStep(u){
     return qs;
   };
   const start = () => runQuiz(box, make(), { key:"pron:" + u.id + ":hear", title:t("pn_s_hear"),
-    onAnswer:(q, ok, m) => { recordAnswer("listening", ok, m); pronRecord(pron(), { unit:u.id, focus:u.focus, kind:"listen", correct:ok, tones:analyse(q.pron.word).map(x => x.tone) }); savePron(); planTick("say", u.id); },
-    onFinish:r => { logEvent("pronounce", { ref:u.id + ":hear", score:r.right, total:r.total }); touchDay();
+    onAnswer:(q, ok, m) => { recordAnswer("listening", ok, m); pronRecord(pron(), { unit:u.id, focus:u.focus, kind:"listen", correct:ok, tones:analyse(q.pron.word).map(x => x.tone) }); savePron(); },
+    onFinish:r => { logEvent("pronounce", { ref:u.id + ":hear", score:r.right, total:r.total }); touchDay(); planTick("say", u.id);
       const b = box.querySelector(".qbox.result .row"); if (b) b.append(h("button",{class:"btn primary",onclick:()=>go("speak",{ unit:u.id, step:"say" }, false)}, t("pn_next_say"), icon("right"))); },
     onAgain:start, onExit:()=>go("speak",{ unit:u.id, step:"say" }, false) });
   start();
@@ -256,7 +256,7 @@ function checkView(){
   body.append(h("p",{class:"small muted"}, t("pn_check_d")), box);
   runQuiz(box, qs, { key:"pron:check", title:t("pn_check_1"),
     onAnswer:(q, ok) => { listenRes[q.chk.focus] = ok; pronRecord(s, { unit:q.chk.unit, focus:q.chk.focus, kind:"listen", correct:ok, tones:analyse(q.prompt.zh).map(x => x.tone) }); },
-    onFinish:r => { savePron(); planTick("check"); const b = box.querySelector(".qbox.result .row"); if (b){ b.replaceChildren(h("button",{class:"btn primary",onclick:speakPart}, t("pn_check_2"), icon("right"))); } } });
+    onFinish:r => { savePron(); const b = box.querySelector(".qbox.result .row"); if (b){ b.replaceChildren(h("button",{class:"btn primary",onclick:speakPart}, t("pn_check_2"), icon("right"))); } } });
   function speakPart(){
     let k = 0;
     const next = () => {
@@ -273,7 +273,7 @@ function checkView(){
     const l = Object.values(listenRes), lp = l.length ? Math.round(100 * l.filter(Boolean).length / l.length) : 0;
     const sp = speakRes.filter(v => v != null), sa = sp.length ? Math.round(sp.reduce((a, b) => a + b, 0) / sp.length) : null;
     const score = sa == null ? lp : Math.round(lp * 0.5 + sa * 0.5);
-    s.chk = { at: Date.now(), score, listen: lp, speak: sa }; savePron(); logEvent("pronounce", { ref:"check", score, total:100 }, true);
+    s.chk = { at: Date.now(), score, listen: lp, speak: sa }; savePron(); planTick("check"); logEvent("pronounce", { ref:"check", score, total:100 }, true);
     sfx(score >= 80 ? "perfect" : score >= 60 ? "complete" : "fail");
     const missed = Object.entries(listenRes).filter(([, ok]) => !ok).map(([f]) => f);
     const startAt = C.find(u => missed.includes(u.focus)) || (sa != null && sa < 70 ? C.find(u => u.id === "pr-six") : null) || nextUnit(C, s);

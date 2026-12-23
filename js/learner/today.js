@@ -8,7 +8,7 @@ import { buildCourse, unitForWeak, weakSpots } from "../shared/pron-course.js";
 import { A, srsDue, nextLesson, pron, savePlan } from "./core.js";
 import { viewAllowed } from "./upgrade.js";
 import { reviewItems, troubleItems } from "./review-items.js";
-import { freshPlan } from "./plan-state.js";
+import { freshPlan, mergeDone } from "./plan-state.js";
 
 // the Pronunciation course: the built-in units with the teacher's units merged in
 export const pronCourse = () => buildCourse(Object.values(A.byType.pronunciation || {}), { dialogues: Object.values(A.byType.dialogues || {}) });
@@ -31,5 +31,5 @@ export function planSteps(exclude = []){
 export function todayPlan(){
   const { plan, changed } = freshPlan(A.prog.plan, todayKey(), () => planSteps());
   if (changed) savePlan(plan);
-  return plan;
+  return mergeDone(plan, A.prog.planDone);      // steps ticked on another tab or device
 }

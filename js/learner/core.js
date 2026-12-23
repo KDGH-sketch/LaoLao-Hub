@@ -13,7 +13,7 @@ import { setSpeechSettings, setAudioLibrary, setAudioGate } from "../shared/spee
 import { ctx } from "../shared/widgets.js";
 import { coachInit, coachTrim } from "../shared/practice-coach.js";
 import { pronInit } from "../shared/pron-profile.js";
-import { tickPlan } from "./plan-state.js";
+import { tickPlan, mergeDone, doneKey } from "./plan-state.js";
 import { setSfx, sfx } from "../shared/sfx.js";
 import { mergeRules, lessonPoints, reviewPoints, dailyAward, levelFromXP, wilsonLower, skillMastery, earnedAchievements, handwritingRound } from "../shared/scoring.js";
 
@@ -202,8 +202,12 @@ export function savePron(){ clearTimeout(pronTimer); pronTimer = setTimeout(() =
 export function planTick(kind, ref){
   const plan = A.prog && A.prog.plan;
   if (!plan || plan.day !== todayKey()) return false;
+  mergeDone(plan, A.prog.planDone);
+  const before = plan.steps.filter(s => s && !s.done);
   if (!tickPlan(plan, kind, ref)) return false;
-  progUpdate({ plan });
+  const step = before.find(s => s.done), key = doneKey(step.id);
+  A.prog.planDone = Object.assign({}, A.prog.planDone, { [key]: plan.day });
+  progUpdate({ plan, ["planDone." + key]: plan.day });
   return true;
 }
 export function savePlan(plan){ A.prog.plan = plan; progUpdate({ plan }); }

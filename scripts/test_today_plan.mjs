@@ -3,7 +3,7 @@
 // the minutes for each step and the screen each step opens.
 // Run: node scripts/test_today_plan.mjs
 import { buildSteps, stepRoute, stepMinutes, SKIP_CAUSES } from "../js/shared/today-plan.js";
-import { freshPlan, tickPlan } from "../js/learner/plan-state.js";
+import { freshPlan, tickPlan, mergeDone, doneKey } from "../js/learner/plan-state.js";
 import { buildCourse, unitForWeak, pronInit } from "../js/shared/pron-course.js";
 
 let failed = 0;
@@ -125,6 +125,23 @@ ok(fu && fu.focus === "finals" && fu.id === "pr-finals", "a focus weak spot: the
 const nu = unitForWeak(C, ps, { kind:"focus", key:"nothing-like-this", v:50 });
 ok(nu && nu.id === C[0].id, "no unit for the weak spot: the next unit", nu && nu.id);
 ok(unitForWeak([], ps, { kind:"tone", key:1, v:1 }) === null, "an empty course: null");
+
+console.log("\nan empty plan is not kept for the day");
+const emp = { day:"2026-12-23", steps:[] };
+const e1 = freshPlan(emp, "2026-12-23", () => [S]);
+ok(e1.changed === true && e1.plan.steps.length === 1 && e1.plan.steps[0].id === "review", "today's plan was empty, now there is something to do: a new plan", e1);
+const e2 = freshPlan(emp, "2026-12-23", () => []);
+ok(e2.changed === false && e2.plan.steps.length === 0, "still nothing to do: no change, nothing saved", e2);
+
+console.log("\nticks from another tab or device");
+ok(doneKey("lesson:a.b c/d") === "lesson:a_b_c∕d", "the done key has no dots, spaces or slashes", doneKey("lesson:a.b c/d"));
+const stale = { day:"2026-12-23", steps:[{ id:"review", kind:"review", ref:null, done:false }, { id:"lesson:l4", kind:"lesson", ref:"l4", done:false }] };
+const md = mergeDone(stale, { review:"2026-12-23", "lesson:l4":"2026-12-22" });
+ok(md === stale && md.steps[0].done === true, "a step ticked elsewhere today: done", md.steps);
+ok(md.steps[1].done === false, "a tick saved on another day: ignored", md.steps[1]);
+const kept = mergeDone({ day:"2026-12-23", steps:[{ id:"check", kind:"check", ref:null, done:true }] }, {});
+ok(kept.steps[0].done === true, "a done step stays done when the map does not list it");
+ok(mergeDone(null, {}) === null && mergeDone(stale, null) === stale, "no plan or no map: unchanged");
 
 console.log(failed ? `\n${failed} today's plan checks FAILED` : "\nAll today's plan checks passed");
 process.exit(failed ? 1 : 0);

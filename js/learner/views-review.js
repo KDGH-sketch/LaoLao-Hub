@@ -118,7 +118,7 @@ function session({ cause = "", k = "" }){
       if (ids.length) ids.forEach(id => srsGrade(id, gradeFor(ok, m.ms))); else if (!ok && /^[຀-໿]{1,12}$/.test(q.item.k)) srsAdd("s:" + q.item.k, { type:"s", zh:q.item.k });
     },
     onFinish:r => { logEvent("review", { ref:"smart" + (cause ? ":" + cause : ""), score:r.right, total:r.total }, true);
-      planTick("review"); if (cause) planTick("fix", cause); },
+      if (!k) planTick("review"); if (cause) planTick("fix", cause); },
     onAgain:start, onExit:()=>go("review",{},false) });
   start();
   return root;
