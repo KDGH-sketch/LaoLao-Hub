@@ -5,9 +5,8 @@ import { dict, meaning } from "../shared/dict.js";
 import { speak } from "../shared/speech.js";
 import { sentenceEl, openWord, toggleBtn, ensureTokens, markRanges } from "../shared/widgets.js";
 import { runQuiz } from "../shared/quiz.js";
-import { SKILLS } from "../shared/content.js";
-import { A, T, expLang, prefs, srsDue, streak, skillPct, nextLesson, orderedLessons, genMany, exampleOf, lockedItem, tierName,
-  completeLesson, learnPattern, setLast, recordAnswer, quizDone, logEvent, wordsMastered, touchDay, level, todayXP, mastery, achievements } from "./core.js";
+import { A, T, expLang, prefs, srsDue, streak, nextLesson, orderedLessons, genMany, exampleOf, lockedItem, tierName,
+  completeLesson, learnPattern, setLast, recordAnswer, quizDone, logEvent, wordsMastered, touchDay, level, todayXP, mastery, achievements, savePlan } from "./core.js";
 import { patternQuestions } from "./views-tools.js";
 import { lockedPanel, withUse, upgradeSheet } from "./upgrade.js";
 
@@ -19,8 +18,6 @@ const lockBadge = tier => h("span",{class:"lock",title:t("locked_d",{s:tierName(
 const lockedRow = tier => ({ class:"locked-row", role:"button", tabindex:"0", onclick:()=>upgradeSheet({ tier }), onkeydown:e=>{ if (e.key==="Enter"||e.key===" "){ e.preventDefault(); upgradeSheet({ tier }); } } });
 const pMeaning = p => T({ en:p.tr.en.meaning, lo:p.tr.lo&&p.tr.lo.meaning, zh:p.tr.zh&&p.tr.zh.meaning });
 const lessonDone = id => !!(A.prog.lessons[id]||{}).done;
-const SKILL_ACTION = { vocabulary:["practice",{type:"words"}], grammar:["practice",{type:"blank"}], reading:["practice",{type:"meaning"}], listening:["practice",{type:"listen"}],
-  writing:["practice",{type:"write"}], speaking:["speak",{}], pinyin:["practice",{type:"tones"}], characters:["practice",{type:"write"}], sentence:["practice",{type:"order"}] };
 
 export const STAGE_NAMES = {
   0: { en:"Stage 0 · Orientation & Foundations", lo:"ຂັ້ນຕອນ 0 · ພື້ນຖານ ແລະ ຕົວອັກສອນ", zh:"阶段 0 · 入门与拼读" },
@@ -64,6 +61,66 @@ function homeHero(hr, name){
         h("small",null, icon("star"), t("home_wotd")), h("b",{class:"lo",lang:"lo"}, w.lo), h("span",null, w.rom), w.mean ? h("em",null, String(w.mean).split(/[;/]/)[0]) : null,
         h("span",{class:"home-wotd-play","aria-hidden":"true"}, icon("speaker"))) : null));
 }
+// ---------- Today's plan ----------
+// The 2–4 steps for today (js/learner/today.js makes and saves them). That module is loaded on demand so start-up stays
+// light: Home draws an empty section and fills it when the module is in; a plan with no steps removes the section (no
+// empty card). Labels and minutes are worked out here, so a language switch re-labels the same plan.
+function planCard(){
+  const sec = h("section",{class:"tplan","aria-busy":"true"}), view = A.view;
+  Promise.all([import("./today.js"), import("../shared/today-plan.js"), import("./review-items.js"), import("../shared/review-doctor.js")])
+    .then(async ([TD, TP, RI, RD]) => {
+      if (!sec.isConnected) await new Promise(r => setTimeout(r, 0));    // Home is put on the page a moment after it is made
+      if (!sec.isConnected || A.view !== view) return;                     // navigated away meanwhile
+      drawPlan(sec, TD.todayPlan(), { TD, TP, RI, RD });
+    })
+    .catch(e => { console.warn("Today's plan:", e); sec.remove(); });
+  return sec;
+}
+// t() for a text with "(… %n …)" in it: without a number the brackets are left out
+const tN = (k, s, n) => n == null ? t(k).replace(/\s*[(（][^()（）]*%n[^()（）]*[)）]/, "").split("%s").join(s) : t(k, { s, n });
+function drawPlan(sec, plan, M){
+  const steps = ((plan && plan.steps) || []).filter(Boolean);
+  if (!steps.length){ sec.remove(); return; }
+  const due = srsDue().length;
+  let causes = null;
+  const causeN = code => {
+    if (!causes){ try { causes = M.RD.causeSummary(M.RI.troubleItems(M.RI.reviewItems())); } catch(e){ causes = []; } }
+    const c = causes.find(x => x.code === code); return c ? c.n : null;
+  };
+  const label = s => {
+    if (s.kind === "review") return t("tp_review", { n: due });
+    if (s.kind === "lesson"){ const l = A.byType.lessons[s.ref]; return t("tp_lesson", { s: l ? T(l.title) : t("nav_lessons") }); }
+    if (s.kind === "fix") return tN("tp_fix", t("rv_c_" + s.ref), causeN(s.ref));
+    if (s.kind === "say"){ const f = s.focus || {};
+      return tN("tp_say", f.kind === "tone" ? t("pn_tone_n", { n: f.key }) : f.key ? t("pn_f_" + f.key) : t("nav_speak"), f.v != null ? Math.round(f.v) : null); }
+    return t("tp_check");
+  };
+  const left = steps.filter(s => !s.done), d = steps.length - left.length;
+  const mins = left.reduce((n, s) => n + M.TP.stepMinutes(s, due), 0);
+  // "Do more": the next step after the plan (another lesson, a mix-up, a sound), else one more review round
+  const more = () => {
+    const s = M.TD.planSteps(steps.map(x => x.id))[0]; if (s) return s;
+    return due > 0 ? { id: "review:" + (steps.filter(x => x.kind === "review").length + 1), kind: "review", ref: null, done: false } : null;
+  };
+  const head = h("header",{class:"tplan-head"},
+    h("h2",{class:"tplan-t"}, h("span",null, t("tp_title")), mins ? h("small",null, t("tp_min", { n: mins })) : null),
+    h("span",{class:"tplan-n tabnum"}, t("tp_count", { d, t: steps.length })));
+  sec.removeAttribute("aria-busy");
+  if (!left.length){
+    const next = more();
+    sec.replaceChildren(head, h("div",{class:"tplan-done"},
+      h("span",{class:"tplan-ck","aria-hidden":"true"}, icon("check")), h("b",null, t("tp_done")),
+      next ? h("button",{class:"btn tplan-more",type:"button",onclick:()=>{ plan.steps.push(next); savePlan(plan); drawPlan(sec, plan, M); }}, icon("plus"), t("tp_more")) : null));
+    return;
+  }
+  sec.replaceChildren(head, h("ol",{class:"tplan-list"}, steps.map((s, i) => {
+    const txt = label(s), sub = s.done ? t("completed") : t("tp_min", { n: M.TP.stepMinutes(s, due) });
+    return h("li",null, h("button",{class:"tplan-step"+(s.done?" done":""),type:"button","data-step":s.id,"aria-label":txt+" · "+sub,onclick:()=>go(...M.TP.stepRoute(s))},
+      h("span",{class:"tplan-ck","aria-hidden":"true"}, s.done ? icon("check") : String(i + 1)),
+      h("span",{class:"tplan-txt"}, h("b",null, txt), h("small",null, sub)),
+      icon("right")));
+  })));
+}
 VIEWS.home = () => {
   touchDay();
   const hr = new Date().getHours(), name = (A.profile.name||"").split(" ")[0];
@@ -76,16 +133,8 @@ VIEWS.home = () => {
     h("button",{class:"card stat",style:"text-align:left",onclick:()=>go("review")}, h("b",null,srsDue().length), h("span",null,t("stat_due"))),
     h("button",{class:"card stat",style:"text-align:left",onclick:()=>go("vocab")}, h("b",null,wordsMastered()), h("span",null,t("learned_words"))),
     h("button",{class:"card stat",style:"text-align:left",onclick:()=>go("progress")}, h("b",null,acc), h("span",null,t("stat_acc")))));
-  // today's learning (recommendations from real activity)
-  // (no "Continue" here: it already leads the hero card above)
-  const recs = [];
-  const due = srsDue().length; if (due) recs.push(h("button",{class:"rec",onclick:()=>go("review")}, h("span",{class:"qi"},icon("review")), h("b",null,t("rec_review",{n:due}))));
-  const tried = SKILLS.filter(k => (A.prog.skills[k]||{}).t >= 5).sort((a,b)=>skillPct(a)-skillPct(b));
-  const weak = tried[0] || (A.prog.answers.t ? SKILLS.find(k=>!(A.prog.skills[k]||{}).t) : null);
-  if (weak){ const [v,p] = SKILL_ACTION[weak]; recs.push(h("button",{class:"rec",onclick:()=>go(v,p)}, h("span",{class:"qi"},icon("practice")), h("b",null,t("rec_weak",{s:t("sk_"+weak).toLowerCase()})))); }
-  const q = Object.values(A.byType.quizzes||{}).find(q => !A.prog.lessons["quiz:"+q.id]);
-  if (q) recs.push(h("button",{class:"rec",onclick:()=>go("quiz",{id:q.id})}, h("span",{class:"qi"},icon("star")), h("span",null, h("b",null,t("rec_quiz")), h("div",{class:"small muted"},T(q.title)))));
-  if (recs.length) root.append(h("section",{class:"sect"}, h("h2",null,t("today")), h("div",{class:"rec-grid"}, recs)));
+  // today's plan: what to do today, in order, ticked off as it gets done
+  root.append(planCard());
 
   // Lao Language Labs: one even grid of tiles (4 across on wide screens, 2 on phones: icon above, two-line text)
   const LABS = [

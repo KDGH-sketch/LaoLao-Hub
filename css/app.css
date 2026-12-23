@@ -3345,6 +3345,34 @@ tr.picked td{background:color-mix(in srgb,var(--accent) 7%,transparent)}
   .home-news-txt small{-webkit-line-clamp:2}
 }
 
+/* ---------- Home: Today's plan ----------
+   One card in the place of "Today's learning": the title with about how long is left, "D / T done", then one row per
+   step (number or tick, label, minutes, arrow). Done rows are struck through and muted. All done: a short row with
+   "Do more". The section is drawn empty first and filled when its module is in, so it stays hidden while empty. */
+.tplan{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow-sm);overflow:hidden}
+.tplan:empty{display:none}
+.tplan-head{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:4px 14px;padding:16px 18px 12px}
+.tplan-t{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 10px;min-width:0}
+.tplan-t small{font-size:.85rem;font-weight:500;color:var(--ink-3)}
+.tplan-n{font-size:.85rem;font-weight:600;color:var(--ink-2);white-space:nowrap}
+.tplan-list{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}
+.tplan-list li + li{border-top:1px solid var(--line)}
+.tplan-step{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:14px;width:100%;min-height:60px;padding:10px 18px;border:0;background:none;text-align:left;color:var(--ink);font:inherit;cursor:pointer;transition:background-color .15s ease}
+.tplan-step:hover{background:var(--surface-2)}
+.tplan-step:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.tplan-ck{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;flex:none;border:1.5px solid var(--line-2);color:var(--ink-2);font-size:.82rem;font-weight:800}
+.tplan-ck .ic{width:var(--ic-sm);height:var(--ic-sm)}
+.tplan-step.done .tplan-ck,.tplan-done .tplan-ck{background:var(--jade-2);border-color:transparent;color:var(--jade)}
+.tplan-txt{display:grid;gap:2px;min-width:0}
+.tplan-txt b{font-weight:600;line-height:1.35;overflow-wrap:anywhere}
+.tplan-txt small{font-size:.8rem;color:var(--ink-3)}
+.tplan-step.done .tplan-txt b{font-weight:500;color:var(--ink-3);text-decoration:line-through;text-decoration-thickness:1px}
+.tplan-step > .ic{width:var(--ic-sm);height:var(--ic-sm);color:var(--ink-3)}
+.tplan-done{display:flex;align-items:center;flex-wrap:wrap;gap:12px;padding:12px 18px 16px;border-top:1px solid var(--line)}
+.tplan-done b{flex:1;min-width:0}
+.tplan-more{min-height:44px}
+@media (max-width:760px){.tplan-head,.tplan-step,.tplan-done{padding-left:14px;padding-right:14px}.tplan-step{gap:12px}}
+
 /* ---------- Dec 2026 clean-up: Progress ----------
    Results read as rows (kind, title, score, date); "+N locked" opens the locked badges; phone skill rows put the name
    and the label on one line with the bar underneath. */
