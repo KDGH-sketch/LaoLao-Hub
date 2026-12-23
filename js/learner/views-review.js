@@ -8,32 +8,16 @@ import { dict, meaning } from "../shared/dict.js";
 import { speak } from "../shared/speech.js";
 import { runQuiz } from "../shared/quiz.js";
 import { THEMES } from "../shared/practice-bank.js";
-import { coachAnswer, mistakes } from "../shared/practice-coach.js";
-import { diagnose, causeSummary, reviewQuestion, gradeFor, recall, forecast, bankWord } from "../shared/review-doctor.js";
-import { A, T, expLang, srsDue, srsGrade, srsAdd, recordAnswer, wordsMastered, coach, saveCoach, logEvent } from "./core.js";
+import { coachAnswer } from "../shared/practice-coach.js";
+import { diagnose, causeSummary, reviewQuestion, gradeFor, recall, forecast } from "../shared/review-doctor.js";
+import { A, T, expLang, srsDue, srsGrade, srsAdd, recordAnswer, wordsMastered, coach, saveCoach, logEvent, planTick } from "./core.js";
+import { reviewItems as items, isDue, troubleItems } from "./review-items.js";
 
 export const REVIEW_VIEWS = {};
 const go = (...a) => A.go(...a);
-const isLao = s => /[຀-໿]/.test(String(s || ""));
 const POOL = THEMES.flatMap(th => th.w.map(w => w[0]));
 const CAUSE_ICON = { tone:"sound", length:"hourglass", lookalike:"eye", vowel:"chars", order:"layers", related:"split", meaning:"book", other:"info", forgetting:"history", slow:"clock", hard:"flame" };
 const meanOf = it => (lang() === "zh" && it.zh) ? it.zh : (it.en || it.zh || "");
-
-// the review list: words and sentences from the coach (with their mistakes) and due cards of the deck, one per text
-function items(){
-  const c = coach(), D = dict(), byK = new Map();
-  for (const m of mistakes(c, 80)) byK.set(m.k, Object.assign({}, m));
-  for (const card of Object.values(A.srs)){
-    const k = card.type === "w" ? card.w : card.type === "s" ? card.zh : null; if (!k || !isLao(k)) continue;
-    const d = D[k], base = byK.get(k) || Object.assign({ k, w:0, r:0 }, c.it[k] || {});
-    const bw = bankWord(k);
-    if (!base.en){ base.en = d ? meaning(k, "en") : (card.tr && (card.tr.en || "")) || (bw && bw.en) || ""; base.zh = d ? (d.zh || "") : (card.tr && card.tr.zh) || (bw && bw.zh) || ""; base.py = base.py || (d && d.p) || card.py || (bw && bw.py) || ""; }
-    // a word can have two cards (a word card and a practice card): the most overdue one decides when it comes up
-    if (!base.card || card.due < base.card.due) base.card = card; byK.set(k, base);
-  }
-  return [...byK.values()];
-}
-const isDue = it => it.card ? it.card.due <= Date.now() : (it.w > 0 && (it.s || 0) < 2);
 
 // a word shown with the letters that differ marked
 const diffWord = parts => h("span",{class:"rv-diffw lo",lang:"lo"}, parts.map(p => p.diff ? h("mark",null, p.text) : p.text));
@@ -61,7 +45,7 @@ REVIEW_VIEWS.review = (params = {}) => {
   return hub();
 };
 function hub(){
-  const all = items(), due = all.filter(isDue), trouble = all.filter(it => (it.w || 0) > 0).sort((a, b) => (b.w - (b.r || 0) * 0.4) - (a.w - (a.r || 0) * 0.4));
+  const all = items(), due = all.filter(isDue), trouble = troubleItems(all);
   const cards = Object.values(A.srs), health = cards.length ? Math.round(100 * cards.reduce((s, c) => s + recall(c), 0) / cards.length) : null;
   const causes = causeSummary(trouble), fc = forecast(cards);
   const root = h("div",{class:"rv"});
@@ -133,7 +117,8 @@ function session({ cause = "", k = "" }){
       const ids = Object.keys(A.srs).filter(x => { const cd = A.srs[x]; return (cd.w || cd.zh) === q.item.k; });
       if (ids.length) ids.forEach(id => srsGrade(id, gradeFor(ok, m.ms))); else if (!ok && /^[຀-໿]{1,12}$/.test(q.item.k)) srsAdd("s:" + q.item.k, { type:"s", zh:q.item.k });
     },
-    onFinish:r => logEvent("review", { ref:"smart" + (cause ? ":" + cause : ""), score:r.right, total:r.total }, true),
+    onFinish:r => { logEvent("review", { ref:"smart" + (cause ? ":" + cause : ""), score:r.right, total:r.total }, true);
+      planTick("review"); if (cause) planTick("fix", cause); },
     onAgain:start, onExit:()=>go("review",{},false) });
   start();
   return root;

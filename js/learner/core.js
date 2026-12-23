@@ -13,6 +13,7 @@ import { setSpeechSettings, setAudioLibrary, setAudioGate } from "../shared/spee
 import { ctx } from "../shared/widgets.js";
 import { coachInit, coachTrim } from "../shared/practice-coach.js";
 import { pronInit } from "../shared/pron-profile.js";
+import { tickPlan } from "./plan-state.js";
 import { setSfx, sfx } from "../shared/sfx.js";
 import { mergeRules, lessonPoints, reviewPoints, dailyAward, levelFromXP, wilsonLower, skillMastery, earnedAchievements, handwritingRound } from "../shared/scoring.js";
 
@@ -196,6 +197,16 @@ export function saveCoach(){ clearTimeout(coachTimer); coachTimer = setTimeout((
 export function pron(){ if (!A.prog.pron || !A.prog.pron.u) A.prog.pron = pronInit(A.prog.pron); return A.prog.pron; }
 let pronTimer = null;
 export function savePron(){ clearTimeout(pronTimer); pronTimer = setTimeout(() => { if (A.prog && A.prog.pron) progUpdate({ pron: A.prog.pron }); }, 300); }
+// Today's plan on Home (built in js/learner/today.js): tick a step off when its activity finishes; saves only when a
+// step changed, and does nothing when there is no plan for today (it is made on the first Home visit of the day)
+export function planTick(kind, ref){
+  const plan = A.prog && A.prog.plan;
+  if (!plan || plan.day !== todayKey()) return false;
+  if (!tickPlan(plan, kind, ref)) return false;
+  progUpdate({ plan });
+  return true;
+}
+export function savePlan(plan){ A.prog.plan = plan; progUpdate({ plan }); }
 export function touchDay(){ const k = todayKey(); if (!A.prog.days[k]){ A.prog.days[k]=1; progUpdate({ ["days."+k]:1 }); } }
 // Checked answers count toward skill accuracy. Self-graded answers (flashcards, handwriting, "I said it well")
 // and skipped questions only count as study activity.
@@ -220,6 +231,7 @@ export function completeLesson(id, score, total, stars){
   A.prog.lessons[id] = { done:true, at:Date.now(), score:score||0, total:total||0, stars:stars||0, viaQuiz };
   progUpdate({ ["lessons."+safeId(id)]: { done:true, at:new Date(), score:score||0, total:total||0, stars:stars||0, viaQuiz } });
   logEvent("lesson", { ref:id, score:score||0, total:total||0 }, true); touchDay();
+  planTick("lesson", id);
   return award(lessonPoints({ viaQuiz }, A.rules), "lesson");
 }
 

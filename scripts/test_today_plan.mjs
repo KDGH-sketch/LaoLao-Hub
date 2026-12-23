@@ -3,6 +3,8 @@
 // the minutes for each step and the screen each step opens.
 // Run: node scripts/test_today_plan.mjs
 import { buildSteps, stepRoute, stepMinutes, SKIP_CAUSES } from "../js/shared/today-plan.js";
+import { freshPlan, tickPlan } from "../js/learner/plan-state.js";
+import { buildCourse, unitForWeak, pronInit } from "../js/shared/pron-course.js";
 
 let failed = 0;
 const ok = (c, m, d) => { console.log((c ? "  PASS " : "  FAIL ") + m + (!c && d !== undefined ? "  → " + JSON.stringify(d).slice(0, 400) : "")); if (!c) failed++; };
@@ -74,6 +76,55 @@ ok(J(stepRoute({ kind:"lesson", ref:"l4" })) === J(["lesson", { id:"l4" }]), "le
 ok(J(stepRoute({ kind:"fix", ref:"tone" })) === J(["review", { mode:"session", cause:"tone" }]), "fix → review session for that cause");
 ok(J(stepRoute({ kind:"say", ref:"tones-5" })) === J(["speak", { unit:"tones-5" }]), "say → the Pronunciation unit");
 ok(J(stepRoute({ kind:"check", ref:null })) === J(["speak", { check:1 }]), "check → the accent check");
+
+console.log("\nthe saved plan: one per day");
+const S = { id:"review", kind:"review", ref:null, done:false };
+let calls = 0;
+const old = { day:"2026-12-22", steps:[{ id:"lesson:l1", kind:"lesson", ref:"l1", done:true }] };
+const fp = freshPlan(old, "2026-12-23", () => { calls++; return [S]; });
+ok(fp.changed === true && fp.plan.day === "2026-12-23" && fp.plan.steps.length === 1 && fp.plan.steps[0].id === "review" && calls === 1, "a plan from yesterday: a new plan for today", fp);
+const same = { day:"2026-12-23", steps:[S] }; calls = 0;
+const fs = freshPlan(same, "2026-12-23", () => { calls++; return []; });
+ok(fs.changed === false && fs.plan === same && calls === 0, "today's plan: kept as saved, the steps not picked again", { fs, calls });
+const fn = freshPlan(null, "2026-12-23", () => [S]);
+ok(fn.changed === true && fn.plan.day === "2026-12-23", "no saved plan: a new one", fn);
+const fb = freshPlan({ day:"2026-12-23" }, "2026-12-23", () => [S]);
+ok(fb.changed === true && Array.isArray(fb.plan.steps) && fb.plan.steps.length === 1, "a saved plan without steps: a new one", fb);
+
+console.log("\nticking steps off");
+const mk = () => ({ day:"2026-12-23", steps:[
+  { id:"review", kind:"review", ref:null, done:false }, { id:"lesson:l4", kind:"lesson", ref:"l4", done:false },
+  { id:"fix:vowel", kind:"fix", ref:"vowel", done:false }, { id:"fix:tone", kind:"fix", ref:"tone", done:false },
+  { id:"say:pr-six", kind:"say", ref:"pr-six", done:false }, { id:"check", kind:"check", ref:null, done:false } ] });
+const done = p => p.steps.filter(x => x.done).map(x => x.id).join();
+let P = mk();
+ok(tickPlan(P, "lesson", "l7") === false && done(P) === "", "another lesson finished (the next lesson changed mid-day): nothing ticked", done(P));
+ok(tickPlan(P, "lesson", "l4") === true && done(P) === "lesson:l4", "the planned lesson finished: ticked", done(P));
+ok(tickPlan(P, "lesson", "l4") === false && P.steps[1].done === true, "ticking a done step again: no change, still done", P.steps[1]);
+P = mk();
+ok(tickPlan(P, "review") === true && done(P) === "review", "a review session: the review step ticked", done(P));
+ok(tickPlan(P, "review", "anything") === false, "review already done: no change");
+P = mk();
+ok(tickPlan(P, "review", "tone") === true && P.steps[0].done, "a review step matches any ref");
+ok(tickPlan(P, "fix", "tone") === true && done(P) === "review,fix:tone", "fix:tone ticked, fix:vowel not", done(P));
+ok(tickPlan(P, "say", "pr-class") === false && tickPlan(P, "say", "pr-six") === true, "say: only the planned unit ticks it");
+ok(tickPlan(P, "check") === true && P.steps[5].done, "the accent check ticks the check step");
+ok(tickPlan({ day:"x", steps:[] }, "review") === false && tickPlan(null, "review") === false && tickPlan({}, "lesson", "l1") === false, "no plan or no steps: nothing to tick");
+const back = { day:"2026-12-23", steps:[{ id:"review", kind:"review", ref:null, done:true }] };
+ok(tickPlan(back, "review") === false && back.steps[0].done === true, "a step done on another device: never un-ticked");
+
+console.log("\nthe say step's unit (same pick as the Train button)");
+const C = buildCourse(), ps = pronInit({});
+const tu = unitForWeak(C, ps, { kind:"tone", key:3, v:40 });
+ok(tu && tu.area === "tones", "a tone weak spot: a unit in the tones area", tu && tu.id);
+const ps2 = pronInit({ u:{ "pr-six":{ l:90, s:90, n:5 } } });
+const tu2 = unitForWeak(C, ps2, { kind:"tone", key:3, v:40 });
+ok(tu2 && tu2.area === "tones" && tu2.id !== "pr-six", "the first tones unit under 3 stars (pr-six has 3)", tu2 && tu2.id);
+const fu = unitForWeak(C, ps, { kind:"focus", key:"finals", v:50 });
+ok(fu && fu.focus === "finals" && fu.id === "pr-finals", "a focus weak spot: the unit with that focus", fu && fu.id);
+const nu = unitForWeak(C, ps, { kind:"focus", key:"nothing-like-this", v:50 });
+ok(nu && nu.id === C[0].id, "no unit for the weak spot: the next unit", nu && nu.id);
+ok(unitForWeak([], ps, { kind:"tone", key:1, v:1 }) === null, "an empty course: null");
 
 console.log(failed ? `\n${failed} today's plan checks FAILED` : "\nAll today's plan checks passed");
 process.exit(failed ? 1 : 0);

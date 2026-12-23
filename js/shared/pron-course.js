@@ -3,6 +3,7 @@
 // with tips for English and Chinese speakers (their typical accent problems differ). Admin → Pronunciation units can
 // replace a built-in unit (same id), hide it, or add new ones. Plus the learner's pronunciation profile and the
 // accent check. Pure data and functions (tests: scripts/test_pron.mjs).
+import { unitStars as stars, nextUnit as next } from "./pron-profile.js";
 const L3 = (en, lo, zh) => ({ en, lo, zh });
 export const AREAS = [
   { key:"sounds",    icon:"sound",  t:L3("Sounds of Lao","ສຽງຂອງພາສາລາວ","老挝语的发音"),   scale:L3("CEFR · Sound articulation","CEFR · ການອອກສຽງ","CEFR · 发音清晰度") },
@@ -140,6 +141,13 @@ export function meaningOf(course, w){ for (const u of course) for (const it of u
 
 // ---------- the learner's pronunciation profile: js/shared/pron-profile.js ----------
 export { pronInit, pronRecord, unitStars, nextUnit, weakSpots } from "./pron-profile.js";
+// The unit to train a weak spot ({ kind:"tone"|"focus", key }): for a tone, the first tones unit not yet at 3 stars;
+// for a sound, the unit with that focus; else the next unit. Used by the Train button and by Today's plan on Home.
+export function unitForWeak(course, s, w){
+  const u = (s && s.u) || {};
+  const hit = w ? course.find(x => w.kind === "tone" ? x.area === "tones" && stars(u[x.id]) < 3 : x.focus === w.key) : null;
+  return hit || next(course, s || {}) || null;
+}
 
 // The accent check: 8 listening items over the main areas, and 4 words to say (one per common tone pattern)
 export function accentCheck(course, rand = Math.random){

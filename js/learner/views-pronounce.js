@@ -10,15 +10,15 @@ import { speak, modelAudio } from "../shared/speech.js";
 import { analyse, wordTarget, DEFAULT_CONTOURS } from "../shared/lao-tone.js";
 import { assess, levelsToSemis } from "../shared/pitch.js";
 import { canRecord, startRecording, modelCurve, playUrl } from "../shared/recorder.js";
-import { AREAS, CEFR, buildCourse, canDo, meaningOf, pronRecord, unitStars, nextUnit, weakSpots, accentCheck } from "../shared/pron-course.js";
+import { AREAS, CEFR, canDo, meaningOf, pronRecord, unitStars, nextUnit, weakSpots, accentCheck, unitForWeak } from "../shared/pron-course.js";
 import { seeded } from "../shared/practice-library.js";
-import { A, prefs, setPref, recordAnswer, logEvent, touchDay, pron, savePron, award } from "./core.js";
+import { A, prefs, setPref, recordAnswer, logEvent, touchDay, pron, savePron, award, planTick } from "./core.js";
+import { pronCourse as course } from "./today.js";
 import { sfx } from "../shared/sfx.js";
 
 export const PRON_VIEWS = {};
 const go = (...a) => A.go(...a);
 const L3 = o => o ? (o[lang()] || o.en || "") : "";
-const course = () => buildCourse(Object.values(A.byType.pronunciation || {}), { dialogues: Object.values(A.byType.dialogues || {}) });
 // the tone shapes from Admin → Tone Lab (contours like "33", "52"), else the defaults
 function contours(){
   const out = Object.assign({}, DEFAULT_CONTOURS);
@@ -149,7 +149,7 @@ function hub(){
     h("div",{class:"spread"}, h("h2",null, icon("chart"), " ", t("pn_profile")), s.chk ? h("span",{class:"small muted"}, t("pn_checked_on", { n: s.chk.score })) : null),
     h("div",{class:"pn-profile-grid"}, h("div",null, h("h3",null, t("pn_your_tones")), tones), h("div",null, h("h3",null, t("pn_your_sounds")), sounds)),
     weak.length ? h("div",{class:"pz-insight warn"}, h("span",{class:"pz-in-ic"}, icon("flame")), h("p",null, t("pn_weak", { s: weak.map(w => w.kind === "tone" ? t("pn_tone_n", { n: w.key }) : focusName(w.key)).join(", ") })),
-      h("button",{class:"btn sm",onclick:()=>{ const w = weak[0]; const u = C.find(x => w.kind === "tone" ? x.area === "tones" && unitStars(s.u[x.id]) < 3 : x.focus === w.key) || next; go("speak",{ unit:u.id }); }}, t("pz_train")))
+      h("button",{class:"btn sm",onclick:()=>{ const u = unitForWeak(C, s, weak[0]) || next; go("speak",{ unit:u.id }); }}, t("pz_train")))
       : h("div",{class:"pz-insight"}, h("span",{class:"pz-in-ic"}, icon("spark")), h("p",null, t(Object.keys(s.u).length ? "pn_keep_going" : "pn_start_tip")))));
   // the course
   for (const a of AREAS){
@@ -209,7 +209,7 @@ function hearStep(u){
     return qs;
   };
   const start = () => runQuiz(box, make(), { key:"pron:" + u.id + ":hear", title:t("pn_s_hear"),
-    onAnswer:(q, ok, m) => { recordAnswer("listening", ok, m); pronRecord(pron(), { unit:u.id, focus:u.focus, kind:"listen", correct:ok, tones:analyse(q.pron.word).map(x => x.tone) }); savePron(); },
+    onAnswer:(q, ok, m) => { recordAnswer("listening", ok, m); pronRecord(pron(), { unit:u.id, focus:u.focus, kind:"listen", correct:ok, tones:analyse(q.pron.word).map(x => x.tone) }); savePron(); planTick("say", u.id); },
     onFinish:r => { logEvent("pronounce", { ref:u.id + ":hear", score:r.right, total:r.total }); touchDay();
       const b = box.querySelector(".qbox.result .row"); if (b) b.append(h("button",{class:"btn primary",onclick:()=>go("speak",{ unit:u.id, step:"say" }, false)}, t("pn_next_say"), icon("right"))); },
     onAgain:start, onExit:()=>go("speak",{ unit:u.id, step:"say" }, false) });
@@ -226,7 +226,7 @@ function sayStep(u){
     const card = sayCard(it, { unit:u.id, onScored: res => {
       bestOf[i] = Math.max(bestOf[i] ?? 0, res.score);
       if (!res.issues.includes("no_voice")){
-        pronRecord(s, { unit:u.id, focus:u.focus, kind:"speak", score:res.score, tones:analyse(it[0]).map(x => x.tone), word:it[0] }); savePron();
+        pronRecord(s, { unit:u.id, focus:u.focus, kind:"speak", score:res.score, tones:analyse(it[0]).map(x => x.tone), word:it[0] }); savePron(); planTick("say", u.id);
         recordAnswer("speaking", res.score >= 60, {}); touchDay();
         award(res.score >= 80 ? 6 : res.score >= 60 ? 4 : 1, "pronounce");
         logEvent("pronounce", { ref:u.id + ":" + it[0], score:res.score, total:100 });
@@ -256,7 +256,7 @@ function checkView(){
   body.append(h("p",{class:"small muted"}, t("pn_check_d")), box);
   runQuiz(box, qs, { key:"pron:check", title:t("pn_check_1"),
     onAnswer:(q, ok) => { listenRes[q.chk.focus] = ok; pronRecord(s, { unit:q.chk.unit, focus:q.chk.focus, kind:"listen", correct:ok, tones:analyse(q.prompt.zh).map(x => x.tone) }); },
-    onFinish:r => { savePron(); const b = box.querySelector(".qbox.result .row"); if (b){ b.replaceChildren(h("button",{class:"btn primary",onclick:speakPart}, t("pn_check_2"), icon("right"))); } } });
+    onFinish:r => { savePron(); planTick("check"); const b = box.querySelector(".qbox.result .row"); if (b){ b.replaceChildren(h("button",{class:"btn primary",onclick:speakPart}, t("pn_check_2"), icon("right"))); } } });
   function speakPart(){
     let k = 0;
     const next = () => {
